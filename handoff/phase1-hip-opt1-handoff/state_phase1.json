@@ -80,6 +80,29 @@
       "n_layers": 5,
       "block_size": 16,
       "selector_top_k": 16
+    },
+    "track_1b_candidates": {
+      "unsloth_qat_dflash2": {
+        "hf_repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+        "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+        "size_gib": 1.75,
+        "vram_delta_vs_ista_mib": 227,
+        "est_free_vram_2x64k_mib": 2314,
+        "weight_match_note": "99.92% vs 77.57% (converted from Meta INT4 QAT assistant)",
+        "action": "A/B acceptance + tok/s + VRAM paired with ISTA GSQ-RCO-IQ3_XXS before further DFlash-2 tuning"
+      },
+      "ista_fallback_backbone": {
+        "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+        "gpu_gib": 10.01,
+        "est_free_vram_2x64k_mib": 1770
+      },
+      "unsloth_backbone_audit": {
+        "reason_rejected_as_primary": "Unsloth quantizes token_embd (shifting ~1.5-2.0 GiB from CPU RAM to VRAM at equal file size).",
+        "UD-Q4_K_XL": "NO-FIT (~13.5-13.9 GiB GPU, OOMs 2x64K q8_0 + DFlash-2)",
+        "UD-Q3_K_XL": "NO-FIT (~11.8-12.1 GiB GPU, OOMs 2x64K q8_0 + DFlash-2)",
+        "UD-IQ3_M_and_IQ3_XXS": "TIGHT (~11.0-11.4 GiB GPU, <1 GiB free)",
+        "UD-Q2_K_XL": "Fits (11.59 GiB file, KLD 0.0711) — optional pure-K speed reference only"
+      }
     }
   },
   "primary_backend_decision": {
