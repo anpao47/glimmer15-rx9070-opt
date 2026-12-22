@@ -4,6 +4,7 @@ Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certific
 
 - **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**)
 - **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase2_opt2_rc1/`** (`b21-0743da2`, `--load-mode mmap+mlock --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1`) alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). `releases/phase1_opt1_rc1/` is preserved as immutable rollback.
+- **Phase 3 Handoff (`IQ3_S` `2×64K` Target):** [`handoff/phase3-hip-opt3-handoff/`](handoff/phase3-hip-opt3-handoff/) ([`PHASE3_HANDOFF.md`](handoff/phase3-hip-opt3-handoff/PHASE3_HANDOFF.md) · [`GOAL_PHASE3_PROMPT.md`](handoff/phase3-hip-opt3-handoff/GOAL_PHASE3_PROMPT.md) · [`state_phase3.json`](handoff/phase3-hip-opt3-handoff/state_phase3.json))
 - **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
 - **Patch Series:** [`patches/0001..0020`](patches/) (`git am` verified byte-identical to `0743da2` on `llama.cpp` `471dec17aa`)

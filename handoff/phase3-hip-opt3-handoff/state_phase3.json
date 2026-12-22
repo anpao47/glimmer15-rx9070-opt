@@ -1,0 +1,168 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase_target": "phase3-glimmer15-opt3",
+  "created_at": "2026-12-22",
+  "repo": {
+    "remote": "https://github.com/anpao47/glimmer15-baki-opt.git",
+    "local_path": "/home/<user>/Projects/glimmer15-baki-opt",
+    "branch": "main",
+    "head_commit": "b94305a",
+    "phase2_tag": "glimmer15-opt2-rc1",
+    "phase2_commit": "5879673"
+  },
+  "llama_cpp": {
+    "baki_path": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/llama.cpp",
+    "upstream_master_sha": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+    "phase2_branch": "glimmer15-opt2",
+    "phase2_head_sha": "0743da2851d7b70384ed571607c129ef0b64acc2",
+    "phase3_branch": "glimmer15-opt3",
+    "phase2_patch_count": 20
+  },
+  "live_serving": {
+    "proxy": "llama-swap (fleet-inference.service) on <BAKI_HOST>:8000",
+    "service_unit": "/home/<user>/.config/systemd/user/fleet-inference.service",
+    "config_yaml": "/home/<user>/.config/llama-swap/config.yaml",
+    "host_tuning_applied": {
+      "vm_swappiness": 10,
+      "sysctl_file": "/etc/sysctl.d/99-baki-inference.conf",
+      "limit_memlock": "infinity",
+      "systemd_dropin": "/etc/systemd/system/user@.service.d/memlock.conf",
+      "live_llama_swap_prlimit": "unlimited"
+    },
+    "models": {
+      "glimmer-1.5-30b": {
+        "launcher": "/home/<user>/.local/bin/run-fleet-glimmer",
+        "release_dir_immutable": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase2_opt2_rc1",
+        "backbone": "IQ3_XXS",
+        "flags": "--load-mode mmap+mlock --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1",
+        "ttl_s": 600,
+        "plugin": "/home/<user>/.hermes/plugins/baki-glimmer-budget"
+      },
+      "inkling-2-mini": {
+        "launcher": "/home/<user>/.local/bin/run-fleet-inkling",
+        "ttl_s": 600,
+        "plugin": "/home/<user>/.hermes/plugins/baki-inkling-budget"
+      }
+    }
+  },
+  "immutable_references": {
+    "phase2_release_live": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase2_opt2_rc1",
+    "phase2_llama_server_sha256": "2bb4fd6f5ccb9af6035665350ae440ce63ff7f6b2d1b4d8bd9a9e43a643bcf44",
+    "phase2_libggml_hip_sha256": "f68967174b3d81888909d513847a51fb873fff7a2509a74cd01ed2f288a0025b",
+    "phase1_release_rollback": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase1_opt1_rc1",
+    "phase0_stock_hip": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip",
+    "phase0_stock_vk": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-vk",
+    "phase3_build_dir": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip-opt3"
+  },
+  "models": {
+    "primary_phase3_iq3_s": {
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+      "bytes": 13442362880,
+      "sha256": "646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5",
+      "status_on_baki": "downloaded_and_verified",
+      "loaded_free_vram_2x64k_q8_mib": 2089.67,
+      "min_free_vram_2x64k_q8_mib": 1885.04
+    },
+    "fallback_phase2_iq3_xxs": {
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762"
+    },
+    "promoted_draft_unsloth_q4_k_m": {
+      "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+      "sha256": "06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9"
+    }
+  },
+  "phase2_certified_baselines_iq3_xxs": {
+    "llama_bench_d0_tg128": 41.44,
+    "llama_bench_d8192_tg128": 40.42,
+    "llama_bench_d49152_tg128": 38.48,
+    "llama_bench_d0_p16": 425.48,
+    "llama_bench_d0_p32": 570.20,
+    "llama_bench_d0_p512": 1248.75,
+    "llama_bench_d0_p2048": 1232.10,
+    "dflash2_5w_mean_tps": 133.10,
+    "dflash2_workloads_tps": {
+      "code_gen": 66.91,
+      "code_edit": 128.42,
+      "reason_low": 123.10,
+      "reason_med": 91.03,
+      "json_structured": 256.06
+    },
+    "footprint_2x64k_loaded_free_mib": 2869.2,
+    "footprint_2x64k_min_free_mib": 2708.88,
+    "longctx_56k_3depth": "3/3 PASS (1040.80 pp / 143.91 tg)",
+    "dual_16k_sum_tg": 129.20,
+    "dual_16k_itl_max_ms": 151.2,
+    "dual_16k_itl_p95_ms": 139.1,
+    "quality_36item_budget2048": {
+      "iq3_xxs": "35/36 @ 161.79 tok/s (miss: code_rpn_eval)",
+      "iq3_s": "35/36 @ 170.30 tok/s (12/12 coding, miss: math_tiling_2x8 truncated at 2048)",
+      "inkling2_v21": "36/36 @ 148.58 tok/s (+68.3 MiB swap)"
+    }
+  },
+  "iq3_s_pre_fusion_baseline_track2d": {
+    "fused_ffn_layers": "33/52",
+    "unfused_ffn_layers": 19,
+    "dflash2_5w_mean_tps": 133.78,
+    "dflash2_workloads_tps": {
+      "code_gen": 101.64,
+      "code_edit": 94.02,
+      "reason_low": 119.75,
+      "reason_med": 97.89,
+      "json_structured": 255.58
+    },
+    "dual_16k_sum_tg": 85.13,
+    "dual_16k_itl_max_ms": 150.31,
+    "dual_16k_itl_p95_ms": 139.26,
+    "load_s": 3.884,
+    "min_free_vram_mib": 1885.04,
+    "swap_delta_mib": 0.0
+  },
+  "iq3_s_missing_swiglu_pairs": {
+    "compatible_d4_pairs_to_add_14": [
+      {"up": "IQ1_M", "gate": "IQ2_S", "layers": 1},
+      {"up": "IQ1_S", "gate": "Q3_K", "layers": 1},
+      {"up": "IQ2_XXS", "gate": "IQ2_XS", "layers": 1},
+      {"up": "IQ2_XXS", "gate": "IQ3_S", "layers": 1},
+      {"up": "IQ3_XXS", "gate": "IQ4_XS", "layers": 1},
+      {"up": "IQ3_XXS", "gate": "Q2_K", "layers": 1},
+      {"up": "IQ3_XXS", "gate": "Q3_K", "layers": 2},
+      {"up": "Q2_K", "gate": "IQ2_XXS", "layers": 1},
+      {"up": "Q2_K", "gate": "IQ3_XXS", "layers": 2},
+      {"up": "Q3_K", "gate": "IQ2_S", "layers": 1},
+      {"up": "Q3_K", "gate": "IQ3_S", "layers": 2},
+      {"up": "Q3_K", "gate": "IQ3_XXS", "layers": 1},
+      {"up": "Q3_K", "gate": "Q2_K", "layers": 2},
+      {"up": "Q3_K", "gate": "Q3_K", "layers": 1}
+    ],
+    "incompatible_ds_layout_pair_1": [
+      {"up": "IQ3_XXS", "gate": "Q4_K", "layers": 1, "note": "D4 vs DS4"}
+    ]
+  },
+  "rocprofv3_phase2_buckets_ms": {
+    "model": "IQ3_XXS",
+    "workload": "DFlash-2 n=96",
+    "total_ms": 887.65,
+    "total_calls": 32131,
+    "wmma_single": 282.73,
+    "wmma_swiglu": 250.44,
+    "mul_mat_q_j32_j80": 190.29,
+    "mmvq_other": 53.63,
+    "mmvq_mixed_swiglu": 22.73,
+    "flash_attn": 25.68,
+    "rms_norm": 19.86,
+    "quantize_mmq_few_q8_1": 7.13,
+    "fwht": 6.89,
+    "quantize_mmq_q8_1": 1.95,
+    "top_k": 1.75,
+    "other": 24.58
+  },
+  "tracks": [
+    "3A: IQ3_S full FFN SwiGLU fusion (14 compatible pairs, 33/52 -> 51/52) + IQ3_S raw llama-bench & rocprofv3 baselines",
+    "3B: RDNA 4 mul_mat_q_few_wmma VGPR reduction (1->2+ waves/SIMD), NROWS=32 & NWARPS sweep, sibling Q/K/V fusion",
+    "3C: RDNA 4 WMMA prefill tiles (J=32/64/128) for IQ3_S/IQ3_XXS/IQ2_S/Q2_K/Q3_K (21.4% of GPU time)",
+    "3D: Speculative 2-branch tree verification using DFlash-2 top-k selector lattice (<=15 nodes)",
+    "3E: IQ3_S quality/stress suite (quality36@3072, 60-item quality_screen_v3, 16K/48K/56K needles, dual_48k VRAM stress >=1200 MiB free, true mmap+mlock check)",
+    "3F: 5-gate certification (IQ3_S primary + IQ3_XXS regression), 60-min IQ3_S soak at 2x64K, patch export, MANIFEST.json, PHASE3_REPORT.md, tag glimmer15-opt3-rc1"
+  ]
+}
