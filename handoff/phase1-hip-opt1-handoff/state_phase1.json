@@ -1,0 +1,178 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase_target": "phase1-glimmer15-opt1",
+  "created_at": "2026-12-22",
+  "repo": {
+    "remote": "https://github.com/anpao47/glimmer15-baki-opt.git",
+    "local_path": "/home/<user>/Projects/glimmer15-baki-opt",
+    "branch": "main",
+    "phase0_commit": "e5d0bd5"
+  },
+  "llama_cpp": {
+    "baki_path": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/llama.cpp",
+    "upstream_master_sha": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+    "phase1_branch": "glimmer15-opt1",
+    "verified_arch_files": [
+      "src/models/muse-glimmer.cpp",
+      "src/models/dflash.cpp",
+      "src/models/dflash2.cpp"
+    ],
+    "tracked_open_prs": [
+      {
+        "number": 34121,
+        "title": "vulkan: implement mmvq for iq2_xxs, iq2_xs, iq2_s, iq3_xxs, iq3_s and iq4_nl",
+        "status": "clean_apply_on_471dec17aa_fallback_only"
+      }
+    ],
+    "tracked_issues": [
+      {
+        "number": 35129,
+        "status": "did_not_reproduce_on_muse_glimmer_head_dim_128_ub64_512_1024_fa0_1"
+      }
+    ]
+  },
+  "hardware": {
+    "host": "BAKI",
+    "ssh_alias": "baki",
+    "tailscale_ip": "<BAKI_HOST>",
+    "gpu": "AMD Radeon RX 9070 (Navi 48 / RDNA 4 gfx1201, 16304 MiB GDDR6, 56 CUs, ~576 GB/s effective BW, Wave32)",
+    "pci_addr": "0000:03:00.0",
+    "sysfs": "/sys/class/drm/card1/device",
+    "pcie_link": "32.0 GT/s x16 (PCIe 5.0)",
+    "hip_device": "ROCm0 (with HIP_VISIBLE_DEVICES=0 ROCR_VISIBLE_DEVICES=0)",
+    "vulkan_device": "Vulkan1 (RADV GFX1201, Mesa 26.2.4; Vulkan0 is iGPU)",
+    "cpu": "AMD Ryzen 7 7800X3D (8c/16t Zen 4, AVX-512 VNNI/VBMI/BF16, 96 MiB 3D V-Cache)",
+    "ram_gib_usable": 30,
+    "swap_gib": 8.0,
+    "storage": "WD_BLACK SN850X 2000GB (1.5 TiB free)",
+    "kernel": "7.0.0-48-generic"
+  },
+  "toolchains": {
+    "cmake_readonly": "/home/<user>/.gemini/antigravity/scratch/inkling2-baki-starter-kit/toolchain/cmake/bin/cmake",
+    "cmake_version": "4.5.1",
+    "rocm_readonly": "/home/<user>/.gemini/antigravity/scratch/inkling2-baki-starter-kit/toolchain/rocm-10.3.0a20261126",
+    "rocm_clang": "24.0.0",
+    "vulkan_sdk": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/toolchain/vulkan/extracted/x86_64",
+    "vulkan_sdk_version": "1.4.370.0",
+    "build_hip_stock_immutable": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip",
+    "build_vk_stock_immutable": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-vk",
+    "build_hip_opt1": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip-opt1"
+  },
+  "models": {
+    "primary": {
+      "hf_repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "baki_path": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "size_gib": 11.75,
+      "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762",
+      "n_layers": 52,
+      "swa_pattern": "3x SWA(2048, RoPE) + 1x Global(NoPE)",
+      "gqa": "32 Q / 2 KV, head_dim=128",
+      "vocab_size": 202048,
+      "output_weight_type": "IQ4_XS"
+    },
+    "draft_dflash2": {
+      "hf_repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+      "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+      "baki_path": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/models/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+      "size_gib": 1.53,
+      "sha256": "c3e5501f312c505bd77debe4094e45a192aa7b06ec0d7e3a7a3ce0492b15d076",
+      "n_layers": 5,
+      "block_size": 16,
+      "selector_top_k": 16
+    }
+  },
+  "primary_backend_decision": {
+    "chosen": "ROCm HIP (ROCm0, gfx1201, GGML_HIP_GRAPHS=ON)",
+    "fallback": "Vulkan1 (RADV 26.2.4, PR #34121 clean apply)",
+    "rationale": "+20..+99% faster single-slot DFlash-2, +66.6% faster dual_16k, 2.39x faster load, 2541 MiB free VRAM at 2x64K q8_0/q8_0, HIP Graphs & rocprofv3 visibility, huge raw IQ headroom (356 -> 576 GB/s)."
+  },
+  "baselines_phase0_stock_471dec17aa": {
+    "llama_bench_hip_q8": {
+      "d0_pp512": 1198.21,
+      "d0_pp2048": 1201.85,
+      "d0_tg128": 35.85,
+      "d8k_pp2048": 1119.73,
+      "d8k_tg128": 35.04,
+      "d32k_pp2048": 984.67,
+      "d32k_tg128": 34.0,
+      "d49k_pp2048": 909.32,
+      "d49k_tg128": 33.3
+    },
+    "llama_bench_vk1_q8": {
+      "d0_pp512": 1056.05,
+      "d0_pp2048": 1031.62,
+      "d0_tg128": 41.17,
+      "d8k_pp2048": 980.29,
+      "d8k_tg128": 41.55,
+      "d32k_pp2048": 881.48,
+      "d32k_tg128": 40.69,
+      "d49k_pp2048": 819.2,
+      "d49k_tg128": 39.88
+    },
+    "footprint_2x64k_dflash_n15": {
+      "hip_q8": {"load_s": 2.844, "vram_used_mib": 13762.82, "vram_free_mib": 2541.18, "gtt_mib": 37.09, "rss_mib": 3477.39, "wake_ttft_ms": 163.26},
+      "hip_f16": {"load_s": 2.515, "vram_used_mib": 14625.82, "vram_free_mib": 1678.18, "gtt_mib": 37.09, "rss_mib": 3472.82, "wake_ttft_ms": 161.29},
+      "vk1_q8": {"load_s": 6.791, "vram_used_mib": 12960.62, "vram_free_mib": 3343.38, "gtt_mib": 30.24, "rss_mib": 2935.8, "wake_ttft_ms": 1790.77}
+    },
+    "dflash_sweep_hip_tps": {
+      "n0": {"code_gen": 35.2, "code_edit": 35.1, "reason_low": 35.1, "reason_med": 35.1, "json_structured": 35.1},
+      "n7": {"code_gen": 37.3, "code_edit": 53.0, "reason_low": 55.2, "reason_med": 51.4, "json_structured": 94.4},
+      "n11": {"code_gen": 48.4, "code_edit": 88.4, "reason_low": 75.0, "reason_med": 66.6, "json_structured": 152.4},
+      "n15": {"code_gen": 48.2, "code_edit": 98.5, "reason_low": 73.6, "reason_med": 70.0, "json_structured": 173.8}
+    },
+    "dflash_sweep_vk1_n15_tps": {
+      "code_gen": 42.0,
+      "code_edit": 49.4,
+      "reason_low": 71.0,
+      "reason_med": 60.7,
+      "json_structured": 155.8
+    },
+    "longctx_hip_n15": {
+      "ctx_16k": {"prompt_n": 14695, "pp_tps": 1057.5, "tg_tps": 75.19, "acc": 0.2653, "hit": true},
+      "ctx_48k": {"prompt_n": 43673, "pp_tps": 1015.07, "tg_tps": 61.46, "acc": 0.213, "hit": true},
+      "needle_56k_3depth": {"prompt_n": 50134, "pp_tps": 1000.09, "tg_tps": 103.95, "acc": 0.4148, "needles": "3/3"}
+    },
+    "dual_16k_n15": {
+      "hip": {"wall_s": 38.033, "sum_tg_tps": 61.48, "slot_a_tg": 43.27, "slot_b_tg": 18.21, "itl_p95_ms": 63.32, "itl_max_ms": 1970.9, "gtt_mib": 37.09, "swap_delta_mib": 0.0},
+      "vk1": {"wall_s": 51.714, "sum_tg_tps": 36.91, "slot_a_tg": 13.36, "slot_b_tg": 23.55, "itl_p95_ms": 75.85, "itl_max_ms": 2226.47, "gtt_mib": 179.86, "swap_delta_mib": 0.0}
+    },
+    "rocprofv3_hip_dflash_live": {
+      "total_gpu_ms": 1464.05,
+      "total_calls": 50547,
+      "pct_mmq": 73.76,
+      "pct_mmvq": 12.87,
+      "pct_hipblas_cijk": 2.73,
+      "pct_dequantize": 2.52,
+      "pct_iq1m_dequant_fallback": 2.3,
+      "pct_flash_attn": 2.09,
+      "pct_rms_norm": 1.68,
+      "pct_quantize_q8_1": 1.15,
+      "pct_dflash_q4k_few_wmma": 4.67,
+      "pct_output_iq4xs": 3.4,
+      "pct_iq3s_t16": 10.55,
+      "pct_iq3xxs_t16": 10.42,
+      "pct_iq2s_t16": 8.73,
+      "pct_q2k_t16": 5.36,
+      "pct_q3k_t16": 4.79
+    }
+  },
+  "readonly_reference_repos": [
+    "https://github.com/anpao47/BAKI-inkling2-mini",
+    "https://github.com/anpao47/qwen4-35b-a3b-r9700-opt",
+    "https://github.com/anpao47/qwen3.8-flash-next-r9700-opt",
+    "https://github.com/anpao47/URI-bonsai-2.5"
+  ],
+  "promotion_limits": {
+    "test_port": 8092,
+    "min_free_vram_2x64k_mib": 2000,
+    "hard_abort_free_vram_mib": 512,
+    "soft_abort_junction_c": 98,
+    "hard_kill_junction_c": 101,
+    "max_swap_delta_mib": 0.0,
+    "target_itl_freeze_max_ms": 200,
+    "require_zero_byte_spill_elf": true,
+    "require_test_backend_ops_rocm0_100pct": true,
+    "require_soak_minutes_range": [30, 60]
+  }
+}

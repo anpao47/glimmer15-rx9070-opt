@@ -2,6 +2,9 @@
 
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with **`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`** (`1.53 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`)
+- **Next Stage:** [`handoff/phase1-hip-opt1-handoff/`](handoff/phase1-hip-opt1-handoff/) ([`PHASE1_HANDOFF.md`](handoff/phase1-hip-opt1-handoff/PHASE1_HANDOFF.md) · [`GOAL_PHASE1_PROMPT.md`](handoff/phase1-hip-opt1-handoff/GOAL_PHASE1_PROMPT.md) · [`state_phase1.json`](handoff/phase1-hip-opt1-handoff/state_phase1.json))
+
 ## Target Hardware (`BAKI`)
 
 | Component | Spec |
