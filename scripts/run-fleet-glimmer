@@ -5,7 +5,7 @@ umask 077
 PORT="${PORT:?PORT must be provided by llama-swap}"
 root="$HOME/.gemini/antigravity/scratch/glimmer15-baki-opt"
 rocm_lib="$HOME/.gemini/antigravity/scratch/inkling2-baki-starter-kit/toolchain/rocm-10.3.0a20261126/lib"
-rel="$root/releases/phase1_opt1_rc1"
+rel="$root/releases/phase2_opt2_rc1"
 weights="$root/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf"
 draft="$root/models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
 model="glimmer-1.5-30b"
@@ -50,7 +50,9 @@ trap 'exit 0' TERM INT
   --model-draft "$draft" -ngld 99 --spec-type draft-dflash \
   --spec-draft-device ROCm0 --spec-draft-n-max 15 \
   --spec-draft-batch-slots 1 --spec-draft-batch-n 7 \
-  --prefill-itl-target-ms 110 --prefill-itl-min-chunk 64 9>&- &
+  --load-mode mmap+mlock \
+  --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 \
+  --prefill-itl-decode-prio 1 9>&- &
 p=$!
 
 bad_temp=0
