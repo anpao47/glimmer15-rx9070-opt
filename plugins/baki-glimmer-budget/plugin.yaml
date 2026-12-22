@@ -1,0 +1,82 @@
+name: baki-glimmer-budget
+version: "0.1.0"
+manifest_version: 2
+description: >
+  Automatically enforces empirically validated thinking-budget, sampling, and
+  prefix-cache-safe coding step-budget guardrails for local Muse-Glimmer-1.5-30B
+  routes via Hermes llm_request middleware: injects native llama.cpp
+  reasoning_budget_tokens + reasoning_budget_message per Glimmer effort tier
+  (low=1536, medium=3072, high=6144, xhigh=8192, high_tool=3072), guarantees
+  answer-token headroom in max_tokens, upgrades greedy temperature=0 to 0.6/0.95
+  on medium/high/xhigh/max tiers, automatically activates prefix-cache-safe
+  two-stage coding step-budget nudging (40/16/26) with shell/terminal file-edit
+  detection when coding tools are attached, and supports opt-in adaptive coding
+  effort escalation (auto_escalate_coding_effort, off by default).
+author: "glimmer15-baki-opt"
+tags:
+  - glimmer15
+  - reasoning-budget
+  - coding-scaffolding
+  - llama-cpp
+  - middleware
+config_schema:
+  enabled:
+    type: bool
+    default: true
+    description: Enable automatic Muse-Glimmer-1.5-30B reasoning budget enforcement.
+  low_budget_tokens:
+    type: int
+    default: 1536
+    description: Thinking budget for minimal/low/unset effort tiers.
+  medium_budget_tokens:
+    type: int
+    default: 3072
+    description: Thinking budget for medium effort tier.
+  high_budget_tokens:
+    type: int
+    default: 6144
+    description: Thinking budget for high effort tier (non-tool turns).
+  xhigh_budget_tokens:
+    type: int
+    default: 8192
+    description: Thinking budget for xhigh/max/ultra effort tiers (non-tool turns).
+  high_tool_budget_tokens:
+    type: int
+    default: 3072
+    description: Thinking budget for high/xhigh/max/ultra effort turns with OpenAI tools attached.
+  answer_reserve_tokens:
+    type: int
+    default: 1536
+    description: Minimum token reserve above reasoning_budget_tokens when raising max_tokens.
+  guard_greedy_temperature:
+    type: bool
+    default: true
+    description: Lift temperature=0 to 0.6 (top_p=0.95) on medium/high/xhigh/max reasoning tiers.
+  reasoning_budget_message:
+    type: str
+    default: "\nOkay, I have thought enough. Let me give my final answer clearly now."
+    description: Closing cue injected by llama-server when reasoning_budget_tokens is exhausted.
+  coding_step_nudge_mode:
+    type: str
+    default: "auto"
+    description: "Coding step-budget footer & two-stage edit nudge mode: 'auto', 'on', or 'off'."
+  coding_step_budget:
+    type: int
+    default: 40
+    description: "Target step budget displayed in the coding-mode footer ([Step k/N | remaining: R])."
+  coding_step_nudge_after:
+    type: int
+    default: 16
+    description: First step threshold at which to append the edit nudge if no file-editing tool has run yet.
+  coding_step_urgent_after:
+    type: int
+    default: 26
+    description: Second (urgent) step threshold if still no file-editing tool has run (<= 0 disables).
+  auto_escalate_coding_effort:
+    type: bool
+    default: false
+    description: "Opt-in adaptive coding effort escalation (minimal/low -> high) once a single coding turn exceeds auto_escalate_after_step."
+  auto_escalate_after_step:
+    type: int
+    default: 20
+    description: "Completed tool-call step threshold within a single coding turn for opt-in effort escalation."

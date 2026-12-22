@@ -1,0 +1,49 @@
+{
+  "all_pass": true,
+  "checks": {
+    "MUL_MAT": {
+      "pass": true,
+      "rc": 0,
+      "tail": [
+        "3174/3174 tests passed",
+        "3/3 backends passed"
+      ]
+    },
+    "MUL_MAT_ID": {
+      "pass": true,
+      "rc": 0,
+      "tail": [
+        "1761/1761 tests passed",
+        "3/3 backends passed"
+      ]
+    },
+    "TOP_K": {
+      "pass": true,
+      "rc": 0,
+      "tail": [
+        "534/534 tests passed",
+        "3/3 backends passed"
+      ]
+    },
+    "SET_ROWS": {
+      "pass": true,
+      "rc": 0,
+      "tail": [
+        "212/212 tests passed",
+        "3/3 backends passed"
+      ]
+    },
+    "RMS_NORM": {
+      "pass": true,
+      "rc": 0,
+      "tail": [
+        "121/121 tests passed",
+        "3/3 backends passed"
+      ]
+    },
+    "test-chat": {
+      "pass": true,
+      "rc": 0
+    }
+  }
+}

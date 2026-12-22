@@ -1,0 +1,363 @@
+From 5dfe0e996ddf1673e8d78fb62189723b038956d3 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 12:22:20 -0500
+Subject: [PATCH 09/13] ggml-hip: add HIP-Graph-safe 4-slot MMQ src1_q8_1
+ activation reuse cache
+
+---
+ ggml/src/ggml-cuda/common-context.cuh | 52 ++++++++++++++
+ ggml/src/ggml-cuda/ggml-cuda.cu       | 67 ++++++++++++++++++
+ ggml/src/ggml-cuda/mmq.cu             | 99 ++++++++++++++++++++++++---
+ ggml/src/ggml-cuda/quantize.cu        |  2 +-
+ ggml/src/ggml-cuda/quantize.cuh       |  2 +
+ ggml/src/ggml-cuda/vendors/hip.h      |  3 +
+ 6 files changed, 213 insertions(+), 12 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/common-context.cuh b/ggml/src/ggml-cuda/common-context.cuh
+index 1ebd9b6..cb2fc03 100644
+--- a/ggml/src/ggml-cuda/common-context.cuh
++++ b/ggml/src/ggml-cuda/common-context.cuh
+@@ -215,6 +215,58 @@ struct ggml_backend_cuda_context {
+         convert_written.clear();
+     }
+ 
++    // 4-slot HIP-Graph-safe MMQ src1_q8_1 activation reuse cache (curr_stream_no == 0 only)
++    struct mmq_q8_1_cache_entry {
++        void       * ptr        = nullptr;
++        size_t       cap        = 0;
++        bool         valid      = false;
++        uint64_t     lru_tick   = 0;
++        const void * src1_data  = nullptr;
++        size_t       src1_bytes = 0;
++        ggml_type    src1_type  = GGML_TYPE_COUNT;
++        int          ds_layout  = -1;
++        int64_t      ne10       = 0;
++        int64_t      ne11       = 0;
++        int64_t      ne12       = 0;
++        int64_t      ne13       = 0;
++        int64_t      s11        = 0;
++        int64_t      s12        = 0;
++        int64_t      s13        = 0;
++    };
++    static constexpr int MMQ_Q8_1_CACHE_SLOTS = 4;
++    mmq_q8_1_cache_entry mmq_q8_1_cache[MMQ_Q8_1_CACHE_SLOTS] = {};
++    uint64_t mmq_q8_1_cache_tick = 0;
++
++    void mmq_q8_1_cache_invalidate_all() {
++        for (auto & e : mmq_q8_1_cache) {
++            e.valid    = false;
++            e.lru_tick = 0;
++        }
++        mmq_q8_1_cache_tick = 0;
++    }
++
++    void mmq_q8_1_cache_invalidate_range(const void * data, const size_t nbytes) {
++        if (data == nullptr || nbytes == 0) {
++            return;
++        }
++        const uintptr_t a0 = (uintptr_t) data;
++        const uintptr_t a1 = a0 + nbytes;
++        for (auto & e : mmq_q8_1_cache) {
++            if (!e.valid || e.src1_data == nullptr || e.src1_bytes == 0) {
++                continue;
++            }
++            const uintptr_t b0 = (uintptr_t) e.src1_data;
++            const uintptr_t b1 = b0 + e.src1_bytes;
++            if (a0 < b1 && b0 < a1) {
++                e.valid = false;
++            }
++        }
++    }
++
++    // defined in ggml-cuda.cu
++    void * mmq_q8_1_cache_reserve(int slot, size_t nbytes, cudaStream_t stream);
++    void mmq_q8_1_cache_free();
++
+ #ifdef USE_CUDA_GRAPH
+     // Map from first_node_ptr to cuda_graph - allows multiple graphs per context
+     // when the computation is split across CPU/GPU (e.g., with --n-cpu-moe)
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index ff3f6e1..f742950 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -1022,10 +1022,56 @@ static std::mutex ggml_cuda_lock;
+ static std::condition_variable ggml_cuda_lock_cv;
+ static std::atomic<int> ggml_cuda_lock_counter;
+ 
++void * ggml_backend_cuda_context::mmq_q8_1_cache_reserve(int slot, size_t nbytes, cudaStream_t stream) {
++    auto & e = mmq_q8_1_cache[slot];
++    if (e.cap >= nbytes) {
++        return e.ptr;
++    }
++    cudaStreamCaptureStatus cap_status = cudaStreamCaptureStatusNone;
++    CUDA_CHECK(cudaStreamIsCapturing(stream, &cap_status));
++    if (cap_status != cudaStreamCaptureStatusNone) {
++        return nullptr;
++    }
++    const size_t want = GGML_PAD(nbytes, 256);
++    if (e.ptr != nullptr) {
++        CUDA_CHECK(cudaFree(e.ptr));
++        e.ptr   = nullptr;
++        e.cap   = 0;
++        e.valid = false;
++#ifdef USE_CUDA_GRAPH
++        cuda_graphs.clear();
++#endif
++    }
++    void * new_ptr = nullptr;
++    const cudaError_t err = cudaMalloc(&new_ptr, want);
++    if (err != cudaSuccess) {
++        (void) cudaGetLastError();
++        return nullptr;
++    }
++    e.ptr = new_ptr;
++    e.cap = want;
++    return e.ptr;
++}
++
++void ggml_backend_cuda_context::mmq_q8_1_cache_free() {
++    ggml_cuda_set_device(device);
++    for (auto & e : mmq_q8_1_cache) {
++        if (e.ptr != nullptr) {
++            CUDA_CHECK(cudaFree(e.ptr));
++            e.ptr   = nullptr;
++            e.cap   = 0;
++            e.valid = false;
++        }
++    }
++    mmq_q8_1_cache_tick = 0;
++}
++
+ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
+     std::unique_lock<std::mutex> lock(ggml_cuda_lock);
+     ggml_cuda_lock_cv.wait(lock, []{ return ggml_cuda_lock_counter.load(std::memory_order_relaxed) == 0; });
+ 
++    mmq_q8_1_cache_free();
++
+     if (copy_event != nullptr) {
+         CUDA_CHECK(cudaEventDestroy(copy_event));
+     }
+@@ -2764,6 +2810,17 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
+                 stream_ctx.concurrent_events.clear();
+             }
+ 
++            auto invalidate_tensor_write = [&](const ggml_tensor * t) {
++                if (t == nullptr || t->data == nullptr || ggml_cuda_is_view_or_noop(t)) {
++                    return;
++                }
++                const size_t nbytes = ggml_nbytes(t);
++                const size_t span   = ggml_is_contiguous(t) ? nbytes : std::max<size_t>(nbytes, (size_t) t->nb[3] * (size_t) t->ne[3]);
++                cuda_ctx->mmq_q8_1_cache_invalidate_range(t->data, span);
++            };
++
++            cuda_ctx->mmq_q8_1_cache_invalidate_all();
++
+             for (int i = 0; i < cgraph->n_nodes; i++) {
+                 ggml_tensor * node = cgraph->nodes[i];
+ #ifdef USE_CUDA_GRAPH
+@@ -2825,6 +2882,13 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
+                 }
+ 
+                 if (nodes_to_skip != 0) {
++                    for (int k = i; k <= i + nodes_to_skip; ++k) {
++                        const ggml_tensor * kn = cgraph->nodes[k];
++                        if (kn != nullptr && kn->op != GGML_OP_VIEW && kn->op != GGML_OP_RESHAPE &&
++                                kn->op != GGML_OP_PERMUTE && kn->op != GGML_OP_TRANSPOSE) {
++                            invalidate_tensor_write(kn);
++                        }
++                    }
+ #ifdef GGML_CUDA_DEBUG
+                     const int last_fused = i + nodes_to_skip;
+                     GGML_LOG_INFO("nodes_fused: %d, first: %s (%s), last: %s (%s)\n",
+@@ -2857,6 +2921,8 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
+                 }
+                 GGML_ASSERT(ok);
+ 
++                invalidate_tensor_write(node);
++
+                 if (!is_concurrent_event_active) {
+                     try_launch_concurrent_event(node);
+                }
+@@ -2978,6 +3044,7 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend,
+ 
+     // [TAG_CONVERT_SCRATCH]
+     cuda_ctx->convert_scratch_clear();
++    cuda_ctx->mmq_q8_1_cache_invalidate_all();
+ 
+     return GGML_STATUS_SUCCESS;
+ }
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index a6bb984..f7195cc 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -287,31 +287,108 @@ void ggml_cuda_mul_mat_q(
+         * src1_load_chunk_size;
+ 
+     if (!ids) {
++        static const bool mmq_q8_1_cache_enabled = []() {
++            const char * env = getenv("GGML_CUDA_MMQ_Q8_1_CACHE");
++            return env == nullptr || atoi(env) != 0;
++        }();
++        constexpr size_t MMQ_Q8_1_CACHE_MAX_BYTES = 4u * 1024u * 1024u;
++
+         const int ntj = (ne1 + J_best - 1) / J_best;
+ 
+-        const size_t nbytes_src1_q8_1 = ne13*ne12 * ne11*ne10_padded * y_block_size/y_values_per_block + src1_q8_1_padding;
+-        ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool(), nbytes_src1_q8_1);
++        const size_t base_bytes = (size_t) (ne13 * ne12) * (size_t) (ne11 * ne10_padded) * y_block_size / y_values_per_block;
++        const size_t nbytes_src1_q8_1 = base_bytes + src1_q8_1_padding;
++
++        ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool());
+         ggml_cuda_pool_alloc<float> src1_scale(ctx.pool());
+-        if (src0->type == GGML_TYPE_NVFP4 && use_native_fp4) {
+-            src1_scale.alloc(ne13*ne12*ne11 + J_best-1); // Needs to be padded for unconditional memory access.
++        const int * src1_q8_1_ptr = nullptr;
++
++        if (!use_native_fp4 && mmq_q8_1_cache_enabled && ctx.curr_stream_no == 0 &&
++                src1->data != nullptr && ggml_is_contiguous(src1)) {
++            const int     ds_layout    = (int) mmq_get_q8_1_ds_layout(src0->type);
++            const int64_t q_s11        = src1->nb[1] / ts_src1;
++            const int64_t q_s12        = src1->nb[2] / ts_src1;
++            const int64_t q_s13        = src1->nb[3] / ts_src1;
++            const size_t  max_pad      = std::max<size_t>(src1_q8_1_padding, 128u * sizeof(block_q8_1_mmq));
++            const size_t  nbytes_alloc = base_bytes + max_pad;
++
++            if (nbytes_alloc <= MMQ_Q8_1_CACHE_MAX_BYTES) {
++                for (int s = 0; s < ggml_backend_cuda_context::MMQ_Q8_1_CACHE_SLOTS; ++s) {
++                    auto & e = ctx.mmq_q8_1_cache[s];
++                    if (e.valid &&
++                            e.src1_data == src1->data &&
++                            e.src1_type == src1->type &&
++                            e.ds_layout == ds_layout &&
++                            e.ne10 == ne10 && e.ne11 == ne11 && e.ne12 == ne12 && e.ne13 == ne13 &&
++                            e.s11 == q_s11 && e.s12 == q_s12 && e.s13 == q_s13 &&
++                            e.cap >= nbytes_src1_q8_1) {
++                        e.lru_tick = ++ctx.mmq_q8_1_cache_tick;
++                        src1_q8_1_ptr = (const int *) e.ptr;
++                        break;
++                    }
++                }
++
++                if (src1_q8_1_ptr == nullptr) {
++                    int victim_idx = 0;
++                    uint64_t oldest_tick = UINT64_MAX;
++                    for (int s = 0; s < ggml_backend_cuda_context::MMQ_Q8_1_CACHE_SLOTS; ++s) {
++                        const auto & e = ctx.mmq_q8_1_cache[s];
++                        if (!e.valid) {
++                            victim_idx = s;
++                            break;
++                        }
++                        if (e.lru_tick < oldest_tick) {
++                            oldest_tick = e.lru_tick;
++                            victim_idx = s;
++                        }
++                    }
++
++                    auto & victim = ctx.mmq_q8_1_cache[victim_idx];
++                    void * dst_ptr = ctx.mmq_q8_1_cache_reserve(victim_idx, nbytes_alloc, stream);
++                    if (dst_ptr != nullptr && victim.cap >= nbytes_src1_q8_1) {
++                        quantize_mmq_q8_1_cuda(src1->data, src1->type, nullptr, victim.ptr, src0->type, ne10, q_s11, q_s12, q_s13, ne10_padded,
++                                               ne11, ne12, ne13, stream);
++                        CUDA_CHECK(cudaGetLastError());
++                        victim.valid      = true;
++                        victim.lru_tick   = ++ctx.mmq_q8_1_cache_tick;
++                        victim.src1_data  = src1->data;
++                        victim.src1_bytes = ggml_nbytes(src1);
++                        victim.src1_type  = src1->type;
++                        victim.ds_layout  = ds_layout;
++                        victim.ne10       = ne10;
++                        victim.ne11       = ne11;
++                        victim.ne12       = ne12;
++                        victim.ne13       = ne13;
++                        victim.s11        = q_s11;
++                        victim.s12        = q_s12;
++                        victim.s13        = q_s13;
++                        src1_q8_1_ptr     = (const int *) victim.ptr;
++                    }
++                }
++            }
+         }
+ 
+-        {
+-            const int64_t s11 = src1->nb[1] / ts_src1;
+-            const int64_t s12 = src1->nb[2] / ts_src1;
+-            const int64_t s13 = src1->nb[3] / ts_src1;
++        if (src1_q8_1_ptr == nullptr) {
++            src1_q8_1.alloc(nbytes_src1_q8_1);
++            if (src0->type == GGML_TYPE_NVFP4 && use_native_fp4) {
++                src1_scale.alloc(ne13*ne12*ne11 + J_best-1); // Needs to be padded for unconditional memory access.
++            }
++
++            const int64_t q_s11 = src1->nb[1] / ts_src1;
++            const int64_t q_s12 = src1->nb[2] / ts_src1;
++            const int64_t q_s13 = src1->nb[3] / ts_src1;
+             if (use_native_fp4) {
+                 static constexpr size_t align_float8 = 32;
+                 const bool use_aligned_float8 = ggml_cuda_is_aligned(src1, align_float8);
+                 static_assert(sizeof(block_fp4_mmq) == 4 * sizeof(block_q8_1));
+-                quantize_mmq_fp4_cuda(src1->data, src1->type, nullptr, src1_q8_1.get(), src1_scale.ptr, src0->type, use_aligned_float8, ne10, s11, s12, s13, ne10_padded,
++                quantize_mmq_fp4_cuda(src1->data, src1->type, nullptr, src1_q8_1.get(), src1_scale.ptr, src0->type, use_aligned_float8, ne10, q_s11, q_s12, q_s13, ne10_padded,
+                                         ne11, ne12, ne13, stream);
+ 
+             } else {
+-                quantize_mmq_q8_1_cuda(src1->data, src1->type, nullptr, src1_q8_1.get(), src0->type, ne10, s11, s12, s13, ne10_padded,
++                quantize_mmq_q8_1_cuda(src1->data, src1->type, nullptr, src1_q8_1.get(), src0->type, ne10, q_s11, q_s12, q_s13, ne10_padded,
+                                        ne11, ne12, ne13, stream);
+             }
+             CUDA_CHECK(cudaGetLastError());
++            src1_q8_1_ptr = (const int *) src1_q8_1.ptr;
+         }
+ 
+         // Stride depends on quantization format
+@@ -321,7 +398,7 @@ void ggml_cuda_mul_mat_q(
+         const int64_t s13 = ne12*s12;
+ 
+         const mmq_args args = {
+-            src0_d, src0->type, (const int *) src1_q8_1.ptr, nullptr, nullptr, dst_d, dst->type,
++            src0_d, src0->type, src1_q8_1_ptr, nullptr, nullptr, dst_d, dst->type,
+             src0->type == GGML_TYPE_NVFP4 && use_native_fp4 ? src1_scale.ptr : nullptr,
+             ne00, ne01, ne1, s01, ne11, s1,
+             ne02, ne12, s02, s12, s2,
+diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
+index ce5ebe1..a06e66a 100644
+--- a/ggml/src/ggml-cuda/quantize.cu
++++ b/ggml/src/ggml-cuda/quantize.cu
+@@ -13,7 +13,7 @@
+ struct alignas(4) mmq_i8x4 { int8_t x, y, z, w; };
+ static_assert(sizeof(mmq_i8x4) == 4);
+ 
+-static mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x) {
++mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x) {
+     switch (type_x) {
+         case GGML_TYPE_Q1_0:
+         case GGML_TYPE_Q2_0:
+diff --git a/ggml/src/ggml-cuda/quantize.cuh b/ggml/src/ggml-cuda/quantize.cuh
+index c273ad8..a357c2a 100644
+--- a/ggml/src/ggml-cuda/quantize.cuh
++++ b/ggml/src/ggml-cuda/quantize.cuh
+@@ -18,6 +18,8 @@ void quantize_row_q8_1_cuda(
+         int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
+         int64_t ne0, int64_t ne1, int64_t ne2, int64_t ne3, cudaStream_t stream);
+ 
++mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(ggml_type type_x);
++
+ void quantize_mmq_q8_1_cuda(
+         const void * x, ggml_type type_src1, const int32_t * ids, void * vy,
+         ggml_type type_src0, int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
+diff --git a/ggml/src/ggml-cuda/vendors/hip.h b/ggml/src/ggml-cuda/vendors/hip.h
+index 7fccebb..fee52ca 100644
+--- a/ggml/src/ggml-cuda/vendors/hip.h
++++ b/ggml/src/ggml-cuda/vendors/hip.h
+@@ -146,6 +146,9 @@ typedef uint64_t ggml_cuda_thread_mask_t;
+ #define cudaGraphExecUpdate hipGraphExecUpdate
+ #define cudaStreamCaptureModeRelaxed hipStreamCaptureModeRelaxed
+ #define cudaStreamBeginCapture hipStreamBeginCapture
++#define cudaStreamCaptureStatus hipStreamCaptureStatus
++#define cudaStreamCaptureStatusNone hipStreamCaptureStatusNone
++#define cudaStreamIsCapturing hipStreamIsCapturing
+ #define cudaGraph_t hipGraph_t
+ #define cudaStream_t hipStream_t
+ #define cudaSuccess hipSuccess
+-- 
+2.53.0
+

@@ -1,0 +1,10 @@
+{
+  "embedded_elfs": 164,
+  "total_kernels": 10781,
+  "audited_new_or_modified_kernels": 476,
+  "stubs_filtered": 2,
+  "max_vgpr": 219,
+  "real_spills": 0,
+  "spill_details": [],
+  "pass": true
+}

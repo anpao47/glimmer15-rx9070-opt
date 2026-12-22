@@ -323,6 +323,7 @@ def start_server(
     env: dict[str, str],
     log_path: str,
     reasoning_budget: int | None = None,
+    extra_server_args: list[str] | None = None,
 ) -> tuple[subprocess.Popen, object]:
     cmd = [
         binary,
@@ -353,6 +354,8 @@ def start_server(
             cmd += ["--spec-draft-device", device]
     if reasoning_budget is not None:
         cmd += ["--reasoning-budget", str(reasoning_budget)]
+    if extra_server_args:
+        cmd += list(extra_server_args)
 
     log_f = open(log_path, "w", encoding="utf-8")
     log_f.write("CMD: " + " ".join(cmd) + "\n\n")
@@ -404,6 +407,9 @@ def main() -> int:
     ap.add_argument("--n-max", type=int, default=15)
     ap.add_argument("--d3cold-wait", type=int, default=25)
     ap.add_argument("--reasoning-budget", type=int, default=2048)
+    ap.add_argument("--dual-reasoning-budget", type=int, default=512)
+    ap.add_argument("--dual-max-tokens", type=int, default=1024)
+    ap.add_argument("--extra-server-arg", action="append", default=[])
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -445,7 +451,11 @@ def main() -> int:
             args.binary, args.model, args.draft, args.n_max,
             args.ctx, args.parallel, args.ctk, args.ctv, args.ub, args.batch,
             args.device, env, log_path,
-            reasoning_budget=args.reasoning_budget if args.mode in ("dflash_sweep", "longctx") else None,
+            reasoning_budget=(
+                args.dual_reasoning_budget if args.mode == "dual"
+                else (args.reasoning_budget if args.mode in ("dflash_sweep", "longctx") else None)
+            ),
+            extra_server_args=args.extra_server_arg,
         )
 
         def on_abort(reason: str) -> None:
@@ -546,8 +556,8 @@ def main() -> int:
             msg_b = [{"role": "user", "content": hay_b + "\n\nState the passkey for SLOT_B, then write a detailed 300-word explanation of how speculative decoding verifies drafted tokens in parallel."}]
             t_dual0 = time.monotonic()
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-                fa = ex.submit(chat_request, msg_a, 384, 0.0, "low", None, 42, True, 420.0)
-                fb = ex.submit(chat_request, msg_b, 384, 0.0, "low", None, 43, True, 420.0)
+                fa = ex.submit(chat_request, msg_a, args.dual_max_tokens, 0.0, "low", args.dual_reasoning_budget, 42, True, 420.0)
+                fb = ex.submit(chat_request, msg_b, args.dual_max_tokens, 0.0, "low", args.dual_reasoning_budget, 43, True, 420.0)
                 ra, rb = fa.result(), fb.result()
             dual_wall = round(time.monotonic() - t_dual0, 3)
             total_pred = (ra["predicted_n"] or 0) + (rb["predicted_n"] or 0)
@@ -565,10 +575,12 @@ def main() -> int:
 
             def launch_slot2() -> None:
                 time.sleep(1.5)
-                stall_holder["slot2"] = chat_request(
+                r2 = chat_request(
                     [{"role": "user", "content": hay_stall + "\n\nReturn only the passkey for STALL_KEY."}],
-                    max_tokens=32, temperature=0.0, reasoning_effort="low", seed=99, stream=True, timeout_s=300.0,
+                    max_tokens=256, temperature=0.0, reasoning_effort="low", reasoning_budget=128, seed=99, stream=True, timeout_s=300.0,
                 )
+                r2["hit"] = "NOVA-7788" in r2["content_preview"]
+                stall_holder["slot2"] = r2
 
             t2 = threading.Thread(target=launch_slot2)
             t2.start()

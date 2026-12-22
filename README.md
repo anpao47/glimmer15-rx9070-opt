@@ -1,59 +1,33 @@
 # Muse-Glimmer-1.5-30B-GSQ-RCO Optimization on BAKI (RX 9070 16 GiB)
 
-Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with **`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`** (`1.53 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
+Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`)
-- **Next Stage:** [`handoff/phase1-hip-opt1-handoff/`](handoff/phase1-hip-opt1-handoff/) ([`PHASE1_HANDOFF.md`](handoff/phase1-hip-opt1-handoff/PHASE1_HANDOFF.md) · [`GOAL_PHASE1_PROMPT.md`](handoff/phase1-hip-opt1-handoff/GOAL_PHASE1_PROMPT.md) · [`state_phase1.json`](handoff/phase1-hip-opt1-handoff/state_phase1.json))
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tag **`glimmer15-opt1-rc1`**)
+- **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
+- **Patch Series:** [`patches/0001..0013`](patches/) (`git am` verified byte-identical on `llama.cpp` `471dec17aa`)
+- **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
 
-## Target Hardware (`BAKI`)
+## Certified Phase 1 Results (`glimmer15-opt1-rc1`, `2×64K`, `q8_0/q8_0`)
 
-| Component | Spec |
-|---|---|
-| **GPU** | AMD Radeon RX 9070 (`Navi 48 / RDNA 4 gfx1201`, `16,304 MiB` / `~15.92 GiB` usable GDDR6, `56 CUs`, `~576 GB/s` effective BW, Wave32) |
-| **Interconnect** | PCIe 5.0 x16 (`32.0 GT/s`, runtime D3cold enabled) |
-| **CPU** | AMD Ryzen 7 7800X3D (8c/16t Zen 4, AVX-512-VNNI/VBMI/BF16, 96 MiB 3D V-Cache) |
-| **System RAM** | `30 GiB` usable DDR5 (`32 GiB` - `2 GiB` iGPU), `8.0 GiB` swap |
-| **Storage** | `WD_BLACK SN850X 2000GB` NVMe (`1.5 TiB` free) |
-| **Graphics / Compute Stacks** | Mesa `26.2.4` RADV (Vulkan), ROCm `10.3.0a20261126` (userspace toolchain, read-only reused from `inkling2-baki-starter-kit`) |
-| **Serving Layer (Unchanged in Phase 0)** | `llama-swap` on `<BAKI_HOST>:8000` (`ttl: 600` idle unload). Test runs strictly isolated on `127.0.0.1:8092`. |
+All 5 certification gates **PASS** (ELF `476` audited kernels / `0` spills, `test-backend-ops` 100% + `test-chat` PASS, counterbalanced ABBA + `2,711.6 MiB` free VRAM + `0.0 MiB` swap delta, 30-min guarded soak `0` errors / `168/168` passkeys / `-2.19 MiB` VRAM drift, clean patch export).
 
-## Target Model (`Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS`)
-
-| Spec | Value |
-|---|---|
-| **Parameters** | `29.6B` dense (`26.51B` GPU projections + `2.69 GB` BF16 CPU `token_embd`) |
-| **Layer Mix** | `52` dense layers repeating `[SWA, SWA, SWA, Global]` (`39` SWA window `2048` w/ RoPE + `13` Global NoPE) |
-| **Attention** | Gated GQA `16:1` (`32` Q heads, `2` KV heads, `head_dim=128`), scaleless QK-Norm |
-| **FFN** | Dense SwiGLU (`hidden=6656`, `intermediate=19968`) |
-| **Vocabulary / Context** | `202,048` / `1M+` native (`2x64K` target on BAKI) |
-| **Draft Model** | `DFlash-2` (`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`, `1.65 GB`, `5` SWA layers, `block_size=16`, `8` KV heads) |
-| **Target Serving Regime** | `--ctx-size 131072 --parallel 2` (`2x64K`), `Q8_0/Q8_0` KV (baseline), `>= 1.5-2.0 GiB` free VRAM, `0.0 MiB` swap delta |
-
-## Reference Campaigns
-
-* [`anpao47/BAKI-inkling2-mini`](https://github.com/anpao47/BAKI-inkling2-mini) — RX 9070 `gfx1201` ROCm HIP Graphs, `0 B`-spill Wave32 kernels, reasoning-budget middleware, SWE-bench harness.
-* [`anpao47/qwen4-35b-a3b-r9700-opt`](https://github.com/anpao47/qwen4-35b-a3b-r9700-opt) — Vulkan1 RDNA 4 fusions, busy-aware dynamic prefill ITL cap (`0064`), batch-aware draft backoff (`0065`), prompt-lookup (`0051`/`0068`), GPU lossless grammar & sampler.
-* [`anpao47/qwen3.8-flash-next-r9700-opt`](https://github.com/anpao47/qwen3.8-flash-next-r9700-opt) — `ggml_hip_neg4_pos` (`IQ3_*`/`IQ2_*`), `src1_q8_1` 4-slot cache, sibling dense `MMVQ`, `dflash` vocab-shortlist `lm_head` (`0062`).
-* [`anpao47/URI-bonsai-2.5`](https://github.com/anpao47/URI-bonsai-2.5) — Vulkan RDNA 4 INT8 `q8_0` FA, chunked `gqa_q_batch` `N<=16`, `bonsai_tiers` effort/budget clamping.
+| Metric | Stock Phase 0 HIP (`build-hip/`) | **`glimmer15-opt1-rc1`** | Delta |
+|---|---:|---:|---:|
+| Raw `llama-bench` `d=0` `tg128` | `35.41 tok/s` | **`40.34 tok/s`** | **`+13.93%`** |
+| Raw `llama-bench` `d=8K` / `49K` `tg128` | `34.59` / `33.16` | **`39.32` / `37.50`** | **`+13.67%` / `+13.10%`** |
+| Raw `llama-bench` `d=0` `p16` / `p2048` | `296.67` / `1,179.12` | **`336.09` / `1,206.39`** | **`+13.29%` / `+2.31%`** |
+| `DFlash-2` 5-Workload Mean (`n_max=15`) | `92.98 tok/s` | **`111.91 tok/s`** | **`+20.36%`** |
+| `2×64K` `q8_0/q8_0` Peak / Free VRAM | `13,762.8` / `2,541.2 MiB` | **`13,592.4` / `2,711.6 MiB`** | **`+170.4 MiB` free** |
+| `16K` / `48K` / `56K 3-depth` Needle | `3/3 (103.95 tg)` | **`3/3 (120.55 tg)`** | **`+16.0%` tg, `100%` hit** |
+| `dual_16k` Concurrent `sum_tg` | `61.48 tok/s` | **`93.88 tok/s`** | **`+52.7%`** |
+| Slot-1 ITL Freeze (16K prefill stall) | `1,919.71 ms` | **`304.37 ms` max (`151.38 ms` p95)** | **`-84.1%` (`6.3×` lower)** |
+| Quality Screen (18-item vs `inkling-2-mini V21`) | — | **`16/18`** *(vs `18/18`; `+1.4%` coding & `+8.2%` tool speed, `+1.1 GiB` more free VRAM)* | — |
 
 ## Directory Layout
 
-* `scripts/` — Build, launcher, and helper scripts
-* `harness/` — Guarded telemetry (`baki_guard.py`) and benchmark runners (`phase0_bench.py`)
-* `patches/` — Rebased `llama.cpp` optimization patch series for `glimmer15` on BAKI
-* `profiles/` — Serving profiles and future `DFlash-2` draft vocab shortlists
-* `runs/phase0/` — Recorded JSON/text Phase 0 benchmark outputs and profiler summaries
-* `handoff/` — Phase handoff notes and [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md)
-
-## Phase 0 Baseline (`ggml-org/llama.cpp` `471dec17aa`, `IQ3_XXS + DFlash-2 Q4_K`, `2×64K`)
-
-See [`handoff/PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md) for full details and `rocprofv3` hotspots.
-
-| Metric | Stock **ROCm HIP** (`ROCm0`, **Phase 1 Primary**) | Stock **Vulkan1** (`RADV 26.2.4`) |
-|---|---:|---:|
-| Raw `pp512` / `pp2048` (`d=0`, `q8_0/q8_0`) | **`1,198.2` / `1,201.9 tok/s`** | `1,056.1` / `1,031.6 tok/s` |
-| Raw `tg128` (`d=0` / `d=49K`, no spec) | `35.85` / `33.30 tok/s` | **`41.17` / `39.88 tok/s`** |
-| `2×64K` `q8_0/q8_0` Peak / Free VRAM (`DFlash-2`) | `13,762.8` / **`2,541.2 MiB` free** (`2.84 s` load) | `12,960.6` / **`3,343.4 MiB` free** (`6.79 s` load) |
-| `DFlash-2` (`n_max=15`) `code_edit` / `reason_low` / `json` | **`98.5` / `73.6` / `173.8 tok/s`** | `49.4` / `71.0` / `155.8 tok/s` |
-| `50.1K` 3-Depth Needle Recall (`DFlash-2 n_max=15`) | **`3/3` PASS** (`1,000.1 pp` / **`103.95 tg`**) | — |
-| `dual_16k` Concurrent `sum_tg` / Slot-1 ITL Freeze | **`61.48 tok/s`** / **`1,970.9 ms`** | `36.91 tok/s` / `2,226.5 ms` |
+* `patches/` — 13 clean `llama.cpp` patches (`0001..0013`) off `471dec17aa`
+* `plugins/baki-glimmer-budget/` — Hermes `llm_request` budget, sampling & coding step-budget middleware
+* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `quality_screen.py`, `phase1_soak.py`
+* `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`
+* `runs/phase0/`, `runs/phase1/` — Recorded benchmark JSONs & `MANIFEST.json`
+* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md) and [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md)

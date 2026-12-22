@@ -1,0 +1,132 @@
+From fc2de4c689a5ced2d392d0822316f39dbea27e57 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 12:02:41 -0500
+Subject: [PATCH 06/13] dflash2: add opt-in vocab-shortlist lm_head (default=0;
+ Glimmer vocab non-freq-sorted)
+
+---
+ src/models/dflash.cpp  | 45 ++++++++++++++++++++++++++++++++++++++----
+ src/models/dflash2.cpp | 23 +++++++++++++++------
+ src/models/models.h    |  3 +++
+ 3 files changed, 61 insertions(+), 10 deletions(-)
+
+diff --git a/src/models/dflash.cpp b/src/models/dflash.cpp
+index a264f12..d49c712 100644
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -655,11 +655,48 @@ ggml_tensor * llama_model_dflash::graph_base::build_layers(ggml_tensor * inp_tok
+ 
+ ggml_tensor * llama_model_dflash::graph_base::build_logits(ggml_tensor * cur) {
+     auto * output = get_lm_head(*this, model);
+-    cur = build_lora_mm(output, cur);
++    shortlist_head       = 0;
++    shortlist_tail_start = 0;
+ 
+-    // a padded lm head (e.g. shared from the target): drop the rows past the vocabulary
+-    if (!model.d2t && cur->ne[0] > (int64_t) model.vocab.n_tokens()) {
+-        cur = ggml_cont(ctx0, ggml_view_2d(ctx0, cur, model.vocab.n_tokens(), cur->ne[1], cur->nb[1], 0));
++    static const int64_t dflash_vocab_shortlist = []() -> int64_t {
++        const char * env = std::getenv("LLAMA_DFLASH_VOCAB_SHORTLIST");
++        if (!env || !env[0]) {
++            return 0;
++        }
++        return std::max<int64_t>(0, std::atoll(env));
++    }();
++
++    const int64_t n_vocab = (int64_t) model.vocab.n_tokens();
++    if (dflash_vocab_shortlist > 0 && !model.d2t && !cparams.training &&
++            model.dflash_selector_hidden && dflash_vocab_shortlist < n_vocab &&
++            dflash_vocab_shortlist < output->ne[1]) {
++        const int64_t n_head = dflash_vocab_shortlist;
++        int64_t tail_start = n_vocab;
++        for (int64_t t = n_head; t < n_vocab; ++t) {
++            if (model.vocab.is_control((llama_token) t)) {
++                tail_start = t;
++                break;
++            }
++        }
++        ggml_tensor * out_head    = ggml_view_2d(ctx0, output, output->ne[0], n_head, output->nb[1], 0);
++        ggml_tensor * logits_head = build_lora_mm(out_head, cur);
++        if (tail_start < n_vocab) {
++            const int64_t n_tail      = n_vocab - tail_start;
++            ggml_tensor * out_tail    = ggml_view_2d(ctx0, output, output->ne[0], n_tail, output->nb[1], (size_t) tail_start * output->nb[1]);
++            ggml_tensor * logits_tail = build_lora_mm(out_tail, cur);
++            cur = ggml_concat(ctx0, logits_head, logits_tail, 0);
++        } else {
++            cur = logits_head;
++        }
++        shortlist_head       = n_head;
++        shortlist_tail_start = tail_start;
++    } else {
++        cur = build_lora_mm(output, cur);
++
++        // a padded lm head (e.g. shared from the target): drop the rows past the vocabulary
++        if (!model.d2t && cur->ne[0] > n_vocab) {
++            cur = ggml_cont(ctx0, ggml_view_2d(ctx0, cur, n_vocab, cur->ne[1], cur->nb[1], 0));
++        }
+     }
+ 
+     // DFlash2 feeds these logits to the selector, so they need the target's output
+diff --git a/src/models/dflash2.cpp b/src/models/dflash2.cpp
+index 66cb1c1..382b0d6 100644
+--- a/src/models/dflash2.cpp
++++ b/src/models/dflash2.cpp
+@@ -113,7 +113,7 @@ ggml_tensor * llama_model_dflash::build_dflash2_conv(
+ 
+ // DFlash2 selector: top-k candidates per block position plus the pairwise
+ // transition scores, packed into the nextn output slot for the CPU-side walk.
+-static void build_dflash2_selector(llm_graph_context & g, const llama_model & model, ggml_tensor * tokens) {
++static void build_dflash2_selector(llm_graph_context & g, const llama_model & model, ggml_tensor * tokens, int64_t shortlist_head, int64_t shortlist_tail_start) {
+     ggml_context * ctx0 = g.ctx0;
+     auto         & res  = g.res;
+ 
+@@ -134,10 +134,17 @@ static void build_dflash2_selector(llm_graph_context & g, const llama_model & mo
+     const int64_t block_size = std::min<int64_t>(tokens_per_block, hparams.dflash_block_size);
+     const int64_t row_used   = top_k + top_k * top_k;
+ 
+-    ggml_tensor * candidates  = ggml_top_k(ctx0, res->t_logits, top_k);
+-    ggml_tensor * logits_rows = ggml_reshape_3d(ctx0, res->t_logits, 1, res->t_logits->ne[0], n_tokens);
+-    ggml_tensor * unary       = ggml_reshape_2d(ctx0,
+-            ggml_get_rows(ctx0, logits_rows, candidates), top_k, n_tokens);
++    ggml_tensor * candidates_short = ggml_top_k(ctx0, res->t_logits, top_k);
++    ggml_tensor * logits_rows      = ggml_reshape_3d(ctx0, res->t_logits, 1, res->t_logits->ne[0], n_tokens);
++    ggml_tensor * unary            = ggml_reshape_2d(ctx0,
++            ggml_get_rows(ctx0, logits_rows, candidates_short), top_k, n_tokens);
++    ggml_tensor * candidates       = candidates_short;
++    if (shortlist_head > 0 && shortlist_tail_start > shortlist_head) {
++        const float gap = (float) (shortlist_tail_start - shortlist_head);
++        ggml_tensor * cf      = ggml_cast(ctx0, candidates_short, GGML_TYPE_F32);
++        ggml_tensor * is_tail = ggml_clamp(ctx0, ggml_scale_bias(ctx0, cf, 1.0f, -(float) (shortlist_head - 1)), 0.0f, 1.0f);
++        candidates = ggml_cast(ctx0, ggml_add(ctx0, cf, ggml_scale(ctx0, is_tail, gap)), GGML_TYPE_I32);
++    }
+     ggml_tensor * gate        = g.build_lora_mm(model.dflash_selector_hidden, res->t_embd);
+ 
+     // Everything below indexes [.., tokens_per_block, n_blocks]: the block
+@@ -220,5 +227,9 @@ llama_model_dflash::graph_dflash2::graph_dflash2(const llm_graph_params & params
+ 
+     build_logits(cur);
+ 
+-    build_dflash2_selector(*this, model, inp_tokens);
++    build_dflash2_selector(*this, model, inp_tokens, shortlist_head, shortlist_tail_start);
++    if (shortlist_head > 0) {
++        // DFlash2 consumes only res->t_h_nextn (selector lattice); clear shortened logits so callers never read n_vocab floats from it.
++        res->t_logits = nullptr;
++    }
+ }
+diff --git a/src/models/models.h b/src/models/models.h
+index c65c221..9713b17 100644
+--- a/src/models/models.h
++++ b/src/models/models.h
+@@ -1715,6 +1715,9 @@ struct llama_model_dflash : public llama_model_base {
+         llm_graph_input_attn_kv      * inp_attn      = nullptr;
+         llm_graph_input_attn_kv_iswa * inp_attn_iswa = nullptr;
+ 
++        int64_t shortlist_head       = 0;
++        int64_t shortlist_tail_start = 0;
++
+         graph_base(const llm_graph_params & params);
+ 
+         ggml_tensor * build_inject();
+-- 
+2.53.0
+

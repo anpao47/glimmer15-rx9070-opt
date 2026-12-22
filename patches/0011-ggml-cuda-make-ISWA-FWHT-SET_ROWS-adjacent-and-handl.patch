@@ -1,0 +1,112 @@
+From c15e68d32c5f246aea8cea0d53b3ad63e44710cc Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 12:25:39 -0500
+Subject: [PATCH 11/13] ggml-cuda: make ISWA FWHT+SET_ROWS adjacent and handle
+ multi-stream KV reshape
+
+---
+ ggml/src/ggml-cuda/fusion.cu | 18 +++++++++++-------
+ src/llama-graph.cpp          | 33 ++++++++++++++++++++++-----------
+ 2 files changed, 33 insertions(+), 18 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 747e90f..dd037b2 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2081,21 +2081,25 @@ static int ggml_cuda_try_fuse_fwht_set_rows(ggml_backend_cuda_context * cuda_ctx
+     if (src->type != GGML_TYPE_F32 || (src->ne[0] != 64 && src->ne[0] != 128) || !ggml_is_contiguous(src)) {
+         return 0;
+     }
+-    // Walk up to 4 zero-copy RESHAPE/VIEW nodes feeding SET_ROWS
++    // Walk up to 6 zero-copy RESHAPE/VIEW nodes feeding SET_ROWS (including multi-stream KV reshape of dst)
+     int j = i + 1;
+     const ggml_tensor * prev = fwht;
+-    ggml_op ops[6];
++    ggml_op ops[8];
+     ops[0] = GGML_OP_MUL_MAT;
+     int nops = 1;
+-    while (j < cgraph->n_nodes && nops < 5 &&
++    while (j < cgraph->n_nodes && nops < 7 &&
+            (cgraph->nodes[j]->op == GGML_OP_RESHAPE || cgraph->nodes[j]->op == GGML_OP_VIEW)) {
+         const ggml_tensor * cur = cgraph->nodes[j];
+-        if (cur->src[0] != prev || cur->data != fwht->data || !ggml_is_contiguous(cur)) {
++        if (cur->src[0] == prev && cur->data == fwht->data && ggml_is_contiguous(cur)) {
++            ops[nops++] = cur->op;
++            prev = cur;
++            ++j;
++        } else if (cur->src[0] != fwht && cur->src[0] != prev) {
++            ops[nops++] = cur->op;
++            ++j;
++        } else {
+             return 0;
+         }
+-        ops[nops++] = cur->op;
+-        prev = cur;
+-        ++j;
+     }
+     if (j >= cgraph->n_nodes || cgraph->nodes[j]->op != GGML_OP_SET_ROWS) {
+         return 0;
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index 21967fd..aad4f14 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -4034,34 +4034,45 @@ static ggml_tensor * build_attn_iswa_impl(
+ 
+     build_attn_scale_kv_inputs(ctx0, mctx_cur, k_cur, v_cur, il);
+ 
++    // whole seq fits into batch in training mode
++    const bool use_kv_cur = cparams.training && k_cur && v_cur;
++    if (use_kv_cur) {
++        GGML_ASSERT(mctx_cur->get_n_kv() == gctx.n_tokens);
++    }
++
++    const bool store_kv = !use_kv_cur || hparams.n_layer_kv_from_start >= 0;
++
+     // these nodes are added to the graph together so that they are not reordered
+-    // by doing so, the number of splits in the graph is reduced
++    // by doing so, the number of splits in the graph is reduced; keep cpy_k/cpy_v
++    // adjacent to k_cur/v_cur during inference so FWHT+SET_ROWS can fuse
+     ggml_build_forward_expand(gf, q_cur);
+ 
+     if (k_cur) {
+         ggml_build_forward_expand(gf, k_cur);
++        if (store_kv && !use_kv_cur) {
++            const auto & k_idxs = is_swa ? inp->get_k_idxs_swa() : inp->get_k_idxs();
++
++            ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));
++        }
+     }
+ 
+     if (v_cur) {
+         ggml_build_forward_expand(gf, v_cur);
+-    }
++        if (store_kv && !use_kv_cur) {
++            const auto & v_idxs = is_swa ? inp->get_v_idxs_swa() : inp->get_v_idxs();
+ 
+-    // whole seq fits into batch in training mode
+-    const bool use_kv_cur = cparams.training && k_cur && v_cur;
+-    if (use_kv_cur) {
+-        GGML_ASSERT(mctx_cur->get_n_kv() == gctx.n_tokens);
++            ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
++        }
+     }
+ 
+-    const bool store_kv = !use_kv_cur || hparams.n_layer_kv_from_start >= 0;
+-
+-    // optionally store to KV cache
+-    if (store_kv && k_cur) {
++    // optionally store to KV cache (training mode)
++    if (store_kv && use_kv_cur && k_cur) {
+         const auto & k_idxs = is_swa ? inp->get_k_idxs_swa() : inp->get_k_idxs();
+ 
+         ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));
+     }
+ 
+-    if (store_kv && v_cur) {
++    if (store_kv && use_kv_cur && v_cur) {
+         const auto & v_idxs = is_swa ? inp->get_v_idxs_swa() : inp->get_v_idxs();
+ 
+         ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
+-- 
+2.53.0
+

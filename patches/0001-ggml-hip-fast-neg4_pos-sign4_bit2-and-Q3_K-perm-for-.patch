@@ -1,0 +1,296 @@
+From eb36fcd731287d74c73c6217e4a3ed512e975d21 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 11:19:30 -0500
+Subject: [PATCH 01/13] ggml-hip: fast neg4_pos, sign4_bit2, and Q3_K perm for
+ IQ2/IQ3/Q3_K MMQ/MMVQ
+
+---
+ ggml/src/ggml-cuda/mmq-few.cu         |  5 ++++
+ ggml/src/ggml-cuda/mmq-load-tiles.cuh | 41 +++++++++++++++++++++++---
+ ggml/src/ggml-cuda/vecdotq.cuh        | 42 +++++++++++++++++++++++++++
+ ggml/src/ggml-cuda/vendors/hip.h      | 13 +++++++++
+ 4 files changed, 97 insertions(+), 4 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index edbe7db..fc0a5c9 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -526,10 +526,15 @@ static __device__ __forceinline__ void mmq_few_vec_dot_iq3_s(const char * const
+             const int grid_hi = iq3s_grid[bx->qs[8*s + k_hi] | (((qh >> k_hi) & 1) << 8)];
+             const int sign_lo = (bx->signs[4*s + k_lo/2] >> (4*(k_lo % 2))) & 0x0F;
+             const int sign_hi = (bx->signs[4*s + k_hi/2] >> (4*(k_hi % 2))) & 0x0F;
++#ifdef GGML_USE_HIP
++            lo[r] = ggml_hip_neg4_pos(grid_lo, sign_lo);
++            hi[r] = ggml_hip_neg4_pos(grid_hi, sign_hi);
++#else
+             const int mask_lo = __vcmpne4(((sign_lo & 0x03) << 7) | ((sign_lo & 0x0C) << 21), 0x00000000);
+             const int mask_hi = __vcmpne4(((sign_hi & 0x03) << 7) | ((sign_hi & 0x0C) << 21), 0x00000000);
+             lo[r] = __vsub4(grid_lo ^ mask_lo, mask_lo);
+             hi[r] = __vsub4(grid_hi ^ mask_hi, mask_hi);
++#endif
+             ls[r] = 1 + 2*((bx->scales[s/2] >> (4*(s % 2))) & 0x0F);
+         }
+         mmq_few_mma_add<GGML_TYPE_IQ3_S>(lo, hi, ls, yf, s, sum_d);
+diff --git a/ggml/src/ggml-cuda/mmq-load-tiles.cuh b/ggml/src/ggml-cuda/mmq-load-tiles.cuh
+index 30f0850..2e91131 100644
+--- a/ggml/src/ggml-cuda/mmq-load-tiles.cuh
++++ b/ggml/src/ggml-cuda/mmq-load-tiles.cuh
+@@ -701,7 +701,11 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+                 const int x_ql_k =  (x_ql_0 >> (2*l))       & 0x03030303;
+                 const int x_qh_k = ((x_qh_0 >>    l)  << 2) & 0x04040404;
+ 
++#ifdef GGML_USE_HIP
++                const int x_qs_k = ggml_hip_perm(0x03020100u, 0xFFFEFDFCu, x_ql_k | x_qh_k);
++#else
+                 const int x_qs_k = __vsub4(x_ql_k | x_qh_k, 0x04040404);
++#endif
+ 
+                 x_qs[i*sram_stride + k] = x_qs_k;
+             }
+@@ -1059,6 +1063,12 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+ #pragma unroll
+         for (int l = 0; l < QR2_XXS; ++l) {
+             const uint2 grid_pos = ((const uint2*)iq2xxs_grid)[aux8[l]];
++#ifdef GGML_USE_HIP
++            const uint32_t s7 = (aux32 >> (7 * l)) & 0x7Fu;
++            const uint32_t s8 = s7 ^ ((__popc(s7) & 1u) << 7);
++            const int grid0 = ggml_hip_neg4_pos((int) grid_pos.x, s8);
++            const int grid1 = ggml_hip_neg4_pos((int) grid_pos.y, s8 >> 4);
++#else
+             const uint32_t signs = unpack_ksigns(aux32 >> (7 * l));
+ 
+             const int signs0 = __vcmpne4(signs & 0x08040201, 0);
+@@ -1066,6 +1076,7 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+ 
+             const int signs1 = __vcmpne4(signs & 0x80402010, 0);
+             const int grid1 = __vsub4(grid_pos.y ^ signs1, signs1);
++#endif
+ 
+             x_qs[i*sram_stride + 8*kqsx + (2*l + 0)] = grid0;
+             x_qs[i*sram_stride + 8*kqsx + (2*l + 1)] = grid1;
+@@ -1152,6 +1163,12 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+             const uint32_t lut_neg = is_max_sb ? lut_max_neg : lut_min_neg;
+ 
+             const uint2 grid_pos = ((const uint2 *) iq2xs_grid)[q2[l] & 0x1FF];
++#ifdef GGML_USE_HIP
++            const uint32_t s7 = (q2[l] >> 9) & 0x7Fu;
++            const uint32_t s8 = s7 ^ ((__popc(s7) & 1u) << 7);
++            const uint32_t idx0 = ((grid_pos.x >> 4) & 0x03030303u) | ggml_hip_sign4_bit2(s8);
++            const uint32_t idx1 = ((grid_pos.y >> 4) & 0x03030303u) | ggml_hip_sign4_bit2(s8 >> 4);
++#else
+             const uint32_t signs = unpack_ksigns(q2[l] >> 9);
+ 
+             // Build 4 byte-wide LUT indices in {0, 1, 2, 4, 5, 6}:
+@@ -1160,6 +1177,7 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+             // Layout of idx0/idx1 (MSB..LSB): [0x0i3, 0x0i2, 0x0i1, 0x0i0]
+             const uint32_t idx0 = ((grid_pos.x >> 4) & 0x03030303u) | (__vcmpne4(signs & 0x08040201u, 0) & 0x04040404u);
+             const uint32_t idx1 = ((grid_pos.y >> 4) & 0x03030303u) | (__vcmpne4(signs & 0x80402010u, 0) & 0x04040404u);
++#endif
+ 
+ #ifdef GGML_USE_HIP
+             // ggml_hip_perm(hi, lo, sel) takes 1 selector byte per output byte directly (0..3 -> lut_pos, 4..7 -> lut_neg).
+@@ -1257,13 +1275,14 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+ 
+             const uint2 grid_pos = ((const uint2 *) iq2s_grid)[qs[l] | ((qh << (8 - 2*l)) & 0x300)];
+ 
+-            // Broadcast byte l of signs_packed_32 into all 4 bytes so bitmasks 0x08040201 / 0x80402010
+-            // test sign bits 0..3 / 4..7 in bytes 0..3 respectively.
+ #ifdef GGML_USE_HIP
+-            const uint32_t signs = ggml_hip_perm(0u, signs_packed_32, 0x01010101u * l);
++            const uint32_t sp = (signs_packed_32 >> (8*l)) & 0xFFu;
++            const uint32_t idx0 = ((grid_pos.x >> 4) & 0x03030303u) | ggml_hip_sign4_bit2(sp);
++            const uint32_t idx1 = ((grid_pos.y >> 4) & 0x03030303u) | ggml_hip_sign4_bit2(sp >> 4);
+ #else
++            // Broadcast byte l of signs_packed_32 into all 4 bytes so bitmasks 0x08040201 / 0x80402010
++            // test sign bits 0..3 / 4..7 in bytes 0..3 respectively.
+             const uint32_t signs = __byte_perm(signs_packed_32, 0u, 0x1111u * l);
+-#endif // GGML_USE_HIP
+ 
+             // Build 4 byte-wide LUT indices in {0, 1, 2, 4, 5, 6}:
+             //   bits 0..1: (grid_byte >> 4) maps {8, 25, 43} -> {0, 1, 2}
+@@ -1271,6 +1290,7 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+             // Layout of idx0/idx1 (MSB..LSB): [0x0i3, 0x0i2, 0x0i1, 0x0i0]
+             const uint32_t idx0 = ((grid_pos.x >> 4) & 0x03030303u) | (__vcmpne4(signs & 0x08040201u, 0) & 0x04040404u);
+             const uint32_t idx1 = ((grid_pos.y >> 4) & 0x03030303u) | (__vcmpne4(signs & 0x80402010u, 0) & 0x04040404u);
++#endif // GGML_USE_HIP
+ 
+ #ifdef GGML_USE_HIP
+             // ggml_hip_perm(hi, lo, sel) takes 1 selector byte per output byte directly (0..3 -> lut_pos, 4..7 -> lut_neg).
+@@ -1323,6 +1343,12 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+ #pragma unroll
+         for (int l = 0; l < QR3_XXS; ++l) {
+             const int2 grid_pos = make_int2(iq3xxs_grid[q3[2*l+0]], iq3xxs_grid[q3[2*l+1]]);
++#ifdef GGML_USE_HIP
++            const uint32_t s7 = (aux32 >> (7 * l)) & 0x7Fu;
++            const uint32_t s8 = s7 ^ ((__popc(s7) & 1u) << 7);
++            const int grid_l = ggml_hip_neg4_pos(grid_pos.x, s8);
++            const int grid_h = ggml_hip_neg4_pos(grid_pos.y, s8 >> 4);
++#else
+             const uint32_t signs = unpack_ksigns(aux32 >> (7*l));
+ 
+             const int signs0 = __vcmpne4(signs & 0x08040201, 0);
+@@ -1330,6 +1356,7 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+ 
+             const int signs1 = __vcmpne4(signs & 0x80402010, 0);
+             const int grid_h = __vsub4(grid_pos.y ^ signs1, signs1);
++#endif
+ 
+             x_qs[i*sram_stride + 8*kqsx + (2*l + 0)] = grid_l;
+             x_qs[i*sram_stride + 8*kqsx + (2*l + 1)] = grid_h;
+@@ -1382,11 +1409,17 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+                 iq3s_grid[qs[2*l+0] | ((qh << (8 - 2*l)) & 0x100)],
+                 iq3s_grid[qs[2*l+1] | ((qh << (7 - 2*l)) & 0x100)]);
+ 
++#ifdef GGML_USE_HIP
++            const uint32_t sp = signs_packed_8[l];
++            const int grid_l = ggml_hip_neg4_pos(grid_pos.x, sp);
++            const int grid_h = ggml_hip_neg4_pos(grid_pos.y, sp >> 4);
++#else
+             const int signs0 = __vcmpne4(((signs_packed_8[l] & 0x03) << 7) | ((signs_packed_8[l] & 0x0C) << 21), 0x00000000);
+             const int signs1 = __vcmpne4(((signs_packed_8[l] & 0x30) << 3) | ((signs_packed_8[l] & 0xC0) << 17), 0x00000000);
+ 
+             const int grid_l = __vsub4(grid_pos.x ^ signs0, signs0);
+             const int grid_h = __vsub4(grid_pos.y ^ signs1, signs1);
++#endif
+ 
+             x_qs[i*sram_stride + 8*kqsx + (2*l+0)] = grid_l;
+             x_qs[i*sram_stride + 8*kqsx + (2*l+1)] = grid_h;
+diff --git a/ggml/src/ggml-cuda/vecdotq.cuh b/ggml/src/ggml-cuda/vecdotq.cuh
+index d676288..4baaa11 100644
+--- a/ggml/src/ggml-cuda/vecdotq.cuh
++++ b/ggml/src/ggml-cuda/vecdotq.cuh
+@@ -973,6 +973,17 @@ static __device__ __forceinline__ float vec_dot_iq2_xxs_q8_1(
+ #pragma unroll
+     for (int k0 = 0; k0 < 8; k0 += 2) {
+         const uint2 grid_pos = ((const uint2*)iq2xxs_grid)[aux8[k0/2]];
++#ifdef GGML_USE_HIP
++        const uint32_t s7 = (aux32 >> (7 * k0 / 2)) & 0x7Fu;
++        const uint32_t s8 = s7 ^ ((__popc(s7) & 1u) << 7);
++        const int grid0 = ggml_hip_neg4_pos((int) grid_pos.x, s8);
++        const int u0 = get_int_b4(bq8_1[iqs/2].qs, k0 + 0);
++        sumi = ggml_cuda_dp4a(grid0, u0, sumi);
++
++        const int grid1 = ggml_hip_neg4_pos((int) grid_pos.y, s8 >> 4);
++        const int u1 = get_int_b4(bq8_1[iqs/2].qs, k0 + 1);
++        sumi = ggml_cuda_dp4a(grid1, u1, sumi);
++#else
+         const uint32_t signs = unpack_ksigns(aux32 >> (7 * k0 / 2));
+ 
+         const int signs0 = __vcmpne4(signs & 0x08040201, 0);
+@@ -984,6 +995,7 @@ static __device__ __forceinline__ float vec_dot_iq2_xxs_q8_1(
+         const int grid1 = __vsub4(grid_pos.y ^ signs1, signs1);
+         const int u1 = get_int_b4(bq8_1[iqs/2].qs, k0 + 1);
+         sumi = ggml_cuda_dp4a(grid1, u1, sumi);
++#endif
+     }
+ 
+     const int ls = aux32 >> 27 | 1; // (scale * 2 + 1)
+@@ -1009,6 +1021,14 @@ static __device__ __forceinline__ float vec_dot_iq2_xs_q8_1(
+ #pragma unroll
+     for (int l0 = 0; l0 < 8; l0 += 2) {
+         const uint2 grid_pos = ((const uint2*)iq2xs_grid)[q2[l0/2] & 0x1FF];
++#ifdef GGML_USE_HIP
++        const uint32_t s7 = (q2[l0/2] >> 9) & 0x7Fu;
++        const uint32_t s8 = s7 ^ ((__popc(s7) & 1u) << 7);
++        const int grid_l = ggml_hip_neg4_pos((int) grid_pos.x, s8);
++        const int u0 = get_int_b4(bq8_1[iqs/2].qs, l0 + 0);
++        const int grid_h = ggml_hip_neg4_pos((int) grid_pos.y, s8 >> 4);
++        const int u1 = get_int_b4(bq8_1[iqs/2].qs, l0 + 1);
++#else
+         const uint32_t signs = unpack_ksigns(q2[l0/2] >> 9);
+ 
+         const int signs0 = __vcmpne4(signs & 0x08040201, 0);
+@@ -1018,6 +1038,7 @@ static __device__ __forceinline__ float vec_dot_iq2_xs_q8_1(
+         const int signs1 = __vcmpne4(signs & 0x80402010, 0);
+         const int grid_h = __vsub4(grid_pos.y ^ signs1, signs1);
+         const int u1 = get_int_b4(bq8_1[iqs/2].qs, l0 + 1);
++#endif
+ 
+         if (l0 < 4) {
+             sumi0 = ggml_cuda_dp4a(grid_l, u0, sumi0);
+@@ -1056,11 +1077,17 @@ static __device__ __forceinline__ float vec_dot_iq2_s_q8_1(
+     for (int l0 = 0; l0 < 8; l0 += 2) {
+         const int * grid_pos = (const int *)(iq2s_grid + (qs[l0/2] | ((qh << (8-l0)) & 0x300)));
+ 
++#ifdef GGML_USE_HIP
++        const uint32_t sp = signs_packed_8[l0/2];
++        const int grid_l = ggml_hip_neg4_pos(grid_pos[0], sp);
++        const int grid_h = ggml_hip_neg4_pos(grid_pos[1], sp >> 4);
++#else
+         const int signs0 = __vcmpne4(((signs_packed_8[l0/2] & 0x03) << 7) | ((signs_packed_8[l0/2] & 0x0C) << 21), 0x00000000);
+         const int signs1 = __vcmpne4(((signs_packed_8[l0/2] & 0x30) << 3) | ((signs_packed_8[l0/2] & 0xC0) << 17), 0x00000000);
+ 
+         const int grid_l = __vsub4(grid_pos[0] ^ signs0, signs0);
+         const int grid_h = __vsub4(grid_pos[1] ^ signs1, signs1);
++#endif
+ 
+         const int u0 = get_int_b4(bq8_1[iqs/2].qs, l0 + 0);
+         const int u1 = get_int_b4(bq8_1[iqs/2].qs, l0 + 1);
+@@ -1094,6 +1121,14 @@ static __device__ __forceinline__ float vec_dot_iq3_xxs_q8_1(
+ #pragma unroll
+     for (int l0 = 0; l0 < 8; l0 += 2) {
+         const int2 grid_pos = make_int2(iq3xxs_grid[q3[l0 + 0]], iq3xxs_grid[q3[l0 + 1]]);
++#ifdef GGML_USE_HIP
++        const uint32_t s7 = (aux32 >> (7*l0/2)) & 0x7Fu;
++        const uint32_t s8 = s7 ^ ((__popc(s7) & 1u) << 7);
++        const int grid_l = ggml_hip_neg4_pos(grid_pos.x, s8);
++        const int u0 = get_int_b4(bq8_1[iqs/2].qs, l0 + 0);
++        const int grid_h = ggml_hip_neg4_pos(grid_pos.y, s8 >> 4);
++        const int u1 = get_int_b4(bq8_1[iqs/2].qs, l0 + 1);
++#else
+         const uint32_t signs = unpack_ksigns(aux32 >> (7*l0/2));
+ 
+         const int signs0 = __vcmpne4(signs & 0x08040201, 0);
+@@ -1105,6 +1140,7 @@ static __device__ __forceinline__ float vec_dot_iq3_xxs_q8_1(
+         const int grid_h = __vsub4(grid_pos.y ^ signs1, signs1);
+ 
+         const int u1 = get_int_b4(bq8_1[iqs/2].qs, l0 + 1);
++#endif
+ 
+         sumi = ggml_cuda_dp4a(grid_l, u0, sumi);
+         sumi = ggml_cuda_dp4a(grid_h, u1, sumi);
+@@ -1139,11 +1175,17 @@ static __device__ __forceinline__ float vec_dot_iq3_s_q8_1(
+             iq3s_grid[qs[l0 + 0] | ((qh << (8 - l0)) & 0x100)],
+             iq3s_grid[qs[l0 + 1] | ((qh << (7 - l0)) & 0x100)]);
+ 
++#ifdef GGML_USE_HIP
++        const uint32_t sp = signs_packed_8[l0/2];
++        const int grid_l = ggml_hip_neg4_pos(grid_pos.x, sp);
++        const int grid_h = ggml_hip_neg4_pos(grid_pos.y, sp >> 4);
++#else
+         const int signs0 = __vcmpne4(((signs_packed_8[l0/2] & 0x03) << 7) | ((signs_packed_8[l0/2] & 0x0C) << 21), 0x00000000);
+         const int signs1 = __vcmpne4(((signs_packed_8[l0/2] & 0x30) << 3) | ((signs_packed_8[l0/2] & 0xC0) << 17), 0x00000000);
+ 
+         const int grid_l = __vsub4(grid_pos.x ^ signs0, signs0);
+         const int grid_h = __vsub4(grid_pos.y ^ signs1, signs1);
++#endif
+ 
+         const int u0 = get_int_b4(bq8_1[iqs/2].qs, l0 + 0);
+         const int u1 = get_int_b4(bq8_1[iqs/2].qs, l0 + 1);
+diff --git a/ggml/src/ggml-cuda/vendors/hip.h b/ggml/src/ggml-cuda/vendors/hip.h
+index da36b4b..7fccebb 100644
+--- a/ggml/src/ggml-cuda/vendors/hip.h
++++ b/ggml/src/ggml-cuda/vendors/hip.h
+@@ -334,6 +334,19 @@ static __device__ __forceinline__ uint32_t ggml_hip_perm(const uint32_t hi, cons
+ #endif // __has_builtin(__builtin_amdgcn_is_invocable)
+ }
+ 
++// Fast 4-byte two's-complement negation on HIP for grids whose bytes are all strictly positive [1..127]
++// (iq2xxs/iq2xs/iq2s bytes in [8..43], iq3xxs in [4..62], iq3s in [1..15]).
++// Because no byte is 0, (grid ^ (m * 0xFFu)) + m never carries across byte boundaries.
++static __device__ __forceinline__ int ggml_hip_neg4_pos(const int grid, const uint32_t sign4) {
++    const uint32_t m = ((sign4 & 0x0Fu) * 0x00204081u) & 0x01010101u;
++    return (int) (((uint32_t) grid ^ (m * 0xFFu)) + m);
++}
++
++// Scatter 4 sign bits in sign4[3:0] to bit 2 (0x04) of each byte in a uint32_t (zero carries).
++static __device__ __forceinline__ uint32_t ggml_hip_sign4_bit2(const uint32_t sign4) {
++    return ((sign4 & 0x0Fu) * 0x00810204u) & 0x04040404u;
++}
++
+ // DPP control codes.
+ #define GGML_HIP_DPP_QUAD_PERM_1032  0x0b1 // quad_perm:[1,0,3,2]
+ #define GGML_HIP_DPP_QUAD_PERM_2301  0x04e // quad_perm:[2,3,0,1]
+-- 
+2.53.0
+

@@ -1,0 +1,85 @@
+From 21048e2b397c1e18fca0fcde5e605317058fe638 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 11:43:10 -0500
+Subject: [PATCH 04/13] ggml-hip: tune RDNA4 MMVQ nwarps=2/4 at n=1 and
+ multi-token rpb=2 (STRATA 0016)
+
+---
+ ggml/src/ggml-cuda/mmvq.cu | 37 ++++++++++++++++++++++++-------------
+ 1 file changed, 24 insertions(+), 13 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index b2b1c9b..b5d5551 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -292,13 +292,13 @@ static constexpr __host__ __device__ int get_mmvq_mmid_max_batch_rdna4(ggml_type
+     switch (type) {
+         case GGML_TYPE_IQ1_S:   return 7;
+         case GGML_TYPE_IQ1_M:   return 7;
+-        case GGML_TYPE_IQ2_S:   return 4;
+-        case GGML_TYPE_IQ2_XS:  return 4;
+-        case GGML_TYPE_IQ2_XXS: return 4;
+-        case GGML_TYPE_IQ3_S:   return 4;
+-        case GGML_TYPE_IQ3_XXS: return 4;
+-        case GGML_TYPE_IQ4_NL:  return 7;
+-        case GGML_TYPE_IQ4_XS:  return 5;
++        case GGML_TYPE_IQ2_S:   return MMVQ_MAX_BATCH_SIZE;
++        case GGML_TYPE_IQ2_XS:  return MMVQ_MAX_BATCH_SIZE;
++        case GGML_TYPE_IQ2_XXS: return MMVQ_MAX_BATCH_SIZE;
++        case GGML_TYPE_IQ3_S:   return MMVQ_MAX_BATCH_SIZE;
++        case GGML_TYPE_IQ3_XXS: return MMVQ_MAX_BATCH_SIZE;
++        case GGML_TYPE_IQ4_NL:  return MMVQ_MAX_BATCH_SIZE;
++        case GGML_TYPE_IQ4_XS:  return MMVQ_MAX_BATCH_SIZE;
+         case GGML_TYPE_MXFP4:   return 5;
+         case GGML_TYPE_NVFP4:   return 5;
+         case GGML_TYPE_Q3_K:    return 4;
+@@ -557,9 +557,9 @@ static constexpr __host__ __device__ int calc_nwarps(ggml_type type, int ncols_d
+         }
+     }
+     if (table_id == MMVQ_PARAMETERS_RDNA4) {
+-        // nwarps=8 benefits types with simple vec_dot on RDNA4 (ncols_dst=1).
+-        // Types with complex vec_dot (Q3_K, IQ2_*, IQ3_*) regress due to register
+-        // pressure and lookup table contention at higher thread counts.
++        // On RDNA4 (gfx1201): nwarps=2 unlocks 32 waves/CU (vs 16-wave block cap at nwarps=1)
++        // for IQ/Q3_K/Q2_0 (+3.0% raw tg128); nwarps=4 beats 8 on simple K/Q4 types.
++        // Multi-token n=5..8 uses nwarps=2 (STRATA 0016); n=2..4 stays nwarps=1 for exact K-reduction parity.
+         if (ncols_dst == 1) {
+             switch (type) {
+                 case GGML_TYPE_Q4_0:
+@@ -573,12 +573,20 @@ static constexpr __host__ __device__ int calc_nwarps(ggml_type type, int ncols_d
+                 case GGML_TYPE_Q6_K:
+                 case GGML_TYPE_IQ4_NL:
+                 case GGML_TYPE_IQ4_XS:
+-                    return 8;
++                    return 4;
+                 default:
+-                    return 1;
++                    return 2;
+             }
+         }
+-        return 1;
++        switch (ncols_dst) {
++            case 5:
++            case 6:
++            case 7:
++            case 8:
++                return 2;
++            default:
++                return 1;
++        }
+     }
+     if (table_id == MMVQ_PARAMETERS_RDNA3_0) {
+         // RDNA3 (W7900): stricter whitelist than RDNA4.
+@@ -729,6 +737,9 @@ static constexpr __host__ __device__ int calc_rows_per_block(ggml_type type, int
+                 return 1;
+         }
+     }
++    if (table_id == MMVQ_PARAMETERS_RDNA4) {
++        return ncols_dst >= 2 && ncols_dst <= 8 ? 2 : 1;
++    }
+     if (table_id == MMVQ_PARAMETERS_ORIN) {
+         switch (ncols_dst) {
+             case 1:
+-- 
+2.53.0
+

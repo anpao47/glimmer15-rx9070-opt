@@ -1,0 +1,134 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase": "phase1",
+  "tag": "glimmer15-opt1-rc1",
+  "target_host": "baki (<BAKI_HOST>, RX 9070 gfx1201, 16304 MiB, Ryzen 7 7800X3D)",
+  "upstream_llama_cpp_base": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+  "branch": "glimmer15-opt1",
+  "head_commit": "f7e85635399995beff7433d0f917c786f48b2ac7",
+  "toolchain": {
+    "cmake": "4.5.1 (read-only reuse from inkling2-baki-starter-kit)",
+    "rocm": "10.3.0a20261126 (Clang 24, gfx1201, GGML_HIP_GRAPHS=ON, read-only reuse)"
+  },
+  "models": {
+    "backbone": {
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762"
+    },
+    "draft_promoted": {
+      "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+      "source": "Unsloth INT4-QAT",
+      "sha256": "06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9"
+    },
+    "draft_stock_baseline": {
+      "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+      "source": "ISTA-DASLab",
+      "sha256": "c3e5501f312c505bd77debe4094e45a192aa7b06ec0d7e3a7a3ce0492b15d076"
+    }
+  },
+  "binaries_sha256": {
+    "llama-server": "5fe4ba7069efa4d45bf7eb074680970240c8aa4cd730244f88f70af9e2a88eb1",
+    "libggml-hip.so": "a5055c1dc5323f3647a0fc9a4515f94c6778ed492ca3d8287c31ebd6f30bf01f",
+    "llama-bench": "8f1d629a2b9c267f18c3b776162c003759b279aacfd5c1e1050d3880975cfd00",
+    "llama-cli": "5dbff12af33955e9cb768c473c72e1bf74fae1353940dc20fb72af5a8913c02e"
+  },
+  "certified_serving_flags": {
+    "ctx_size": 131072,
+    "parallel": 2,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "fa": "on",
+    "batch": 2048,
+    "ubatch": 512,
+    "spec_type": "draft-dflash",
+    "spec_draft_n_max": 15,
+    "spec_draft_batch_slots": 1,
+    "spec_draft_batch_n": 7,
+    "spec_dflash_lookup_min": 16,
+    "prefill_itl_target_ms": 110,
+    "prefill_itl_min_chunk": 64
+  },
+  "patches": [
+    {"file": "patches/0001-ggml-hip-fast-neg4_pos-sign4_bit2-and-Q3_K-perm-for-.patch", "commit": "eb36fcd731287d74c73c6217e4a3ed512e975d21", "sha256": "bc3ebe859fc52592421dc6e98f1de3f9601319b4d7069347afeb2a54e0e83318"},
+    {"file": "patches/0002-ggml-cuda-add-direct-exact-IQ1_M-MMQ-kernel-Q3_K-16-.patch", "commit": "2b7b125ebea9dda7742d5922cdecab9c74f8767f", "sha256": "4400686cf38201c618b6183f0e3e5e40eb174792c79c5c68cfd402c39eb03018"},
+    {"file": "patches/0003-ggml-hip-fix-Q3_K-IQ1_M-J-16-VGPR-spill-unroll-1-and.patch", "commit": "a9fbd9e7984eb475465968c3a91e1d57bc863916", "sha256": "33048ee20f519babd668250d4da7aac0df4a9f41fd69e8d58f18752d1deba024"},
+    {"file": "patches/0004-ggml-hip-tune-RDNA4-MMVQ-nwarps-2-4-at-n-1-and-multi.patch", "commit": "21048e2b397c1e18fca0fcde5e605317058fe638", "sha256": "0c978ffb0a4e053448a6813dc676675f6b2ab6df3a5303f549f8b01a7915a7c9"},
+    {"file": "patches/0005-ggml-hip-port-BAKI-V15-2-stage-0-spill-block-radix-t.patch", "commit": "65e67911773c63f4a16e9870b9e771676979afe7", "sha256": "eb42da162fcd9197f3225181bba5badb5aece0019f42e3fecb1f5dc50bb225c6"},
+    {"file": "patches/0006-dflash2-add-opt-in-vocab-shortlist-lm_head-default-0.patch", "commit": "fc2de4c689a5ced2d392d0822316f39dbea27e57", "sha256": "c6f65fc56eca47566e64f7415b72c988af40461a6e9b1f873ca9597c9342f99e"},
+    {"file": "patches/0007-speculative-add-12-token-prompt-lookup-fast-path-and.patch", "commit": "e30099884c02b17ebbb15510a5ca31d3b36af1cc", "sha256": "3637eed575e33847f3174c1aa96cfdf0e59409c0c1f0033dc1eb93b4a9639e51"},
+    {"file": "patches/0008-speculative-raise-default-dflash2-prompt-lookup-min-.patch", "commit": "9ed46ea72dc3d16d2b996f76504b0372d5a14abc", "sha256": "79af091ff8b5d22fd98285a8afac925764b32d9e7fe2cd019e97667579c463ab"},
+    {"file": "patches/0009-ggml-hip-add-HIP-Graph-safe-4-slot-MMQ-src1_q8_1-act.patch", "commit": "5dfe0e996ddf1673e8d78fb62189723b038956d3", "sha256": "abc0a111be085e6639eccabf43039be7656658f5dc04b9198715f45360dcb46e"},
+    {"file": "patches/0010-ggml-cuda-port-BAKI-V20-standalone-FWHT-64-128-quant.patch", "commit": "43ce4a5286a766165c12a98701cf63914b1cf26b", "sha256": "25481914f90b61c302a115c587ba50449f11381a103fbca33bddcbe4ce1ebb49"},
+    {"file": "patches/0011-ggml-cuda-make-ISWA-FWHT-SET_ROWS-adjacent-and-handl.patch", "commit": "c15e68d32c5f246aea8cea0d53b3ad63e44710cc", "sha256": "34ed87e6fed713e0440963ed22786954ed54b78d8fd76f948f5021d838d0233f"},
+    {"file": "patches/0012-server-port-busy-aware-dynamic-prefill-ITL-chunk-cap.patch", "commit": "e5edeccdbdcaf0bd64c0967ff4c0d9cdada10c34", "sha256": "0f88580abc22a14d5f24094787428c3bb5e40e50774396040f4353c077698dc4"},
+    {"file": "patches/0013-server-allow-32-token-prefill-itl-min-chunk-floor-fo.patch", "commit": "f7e85635399995beff7433d0f917c786f48b2ac7", "sha256": "609da2f0f1e8b341b21d4702d6112e275c1f175b383d0fdbf007962e2b7c83e6"}
+  ],
+  "gates": {
+    "gate1_elf_audit": {
+      "pass": true,
+      "embedded_elfs": 164,
+      "total_kernels": 10781,
+      "audited_new_or_modified_kernels": 476,
+      "max_vgpr": 219,
+      "real_spills": 0
+    },
+    "gate2_correctness": {
+      "pass": true,
+      "MUL_MAT": "3174/3174",
+      "MUL_MAT_ID": "1761/1761",
+      "TOP_K": "534/534",
+      "SET_ROWS": "212/212",
+      "RMS_NORM": "121/121",
+      "test-chat": "PASS"
+    },
+    "gate3_abba_and_memory": {
+      "pass": true,
+      "llama_bench_d0_tg128": "35.41 -> 40.34 (+13.93%)",
+      "llama_bench_d8192_tg128": "34.59 -> 39.32 (+13.67%)",
+      "llama_bench_d49152_tg128": "33.16 -> 37.50 (+13.10%)",
+      "llama_bench_d0_p16": "296.67 -> 336.09 (+13.29%)",
+      "llama_bench_d0_p512": "1194.94 -> 1218.03 (+1.93%)",
+      "llama_bench_d0_p2048": "1179.12 -> 1206.39 (+2.31%)",
+      "dflash2_5w_mean_tps": "92.98 -> 111.91 (+20.36%)",
+      "dflash2_self_parity": "5/5 bit-exact (b1 == b2 == Track 1C)",
+      "footprint_2x64k_load_s": 2.83,
+      "footprint_2x64k_used_mib": 13592.37,
+      "footprint_2x64k_free_mib": 2711.63,
+      "footprint_2x64k_gtt_max_mib": 37.09,
+      "footprint_swap_delta_mib": 0.0,
+      "dual_16k_itl_110_64_sum_tg": 93.88,
+      "dual_16k_itl_110_64_max_ms": 304.37,
+      "dual_16k_itl_110_64_p95_ms": 151.38,
+      "longctx_56k_3depth_needles": "3/3 PASS (120.55 tg)",
+      "quality_screen_corrected": "glimmer15_opt1 16/18 (coding 5/6 @ 143.9, reasoning 5/6 @ 83.9, tool 6/6 @ 178.5) vs inkling2_v21 18/18 (coding 6/6 @ 141.9, reasoning 6/6 @ 141.1, tool 6/6 @ 165.0)"
+    },
+    "gate4_soak_30m": {
+      "pass": true,
+      "elapsed_s": 1824.24,
+      "n_cycles": 72,
+      "errors": 0,
+      "passkey_ok": 168,
+      "passkey_total": 168,
+      "json_exact_parity": "72/72",
+      "code_edit_note": "c01 cold prefill (427 tok) matched Gate 3; c02..c72 warm KV cache reuse (5 tok) flat 92.03-93.23 tok/s",
+      "drift_code_edit_pct": -0.51,
+      "drift_json_pct": -0.48,
+      "drift_reason_pct": 1.53,
+      "drift_dual_sum_tg_pct": 0.29,
+      "vram_free_first_mib": 2641.86,
+      "vram_free_last_mib": 2639.67,
+      "vram_free_drift_mib": -2.19,
+      "junction_max_c": 85.0,
+      "power_mean_w": 216.14,
+      "power_max_w": 223.0,
+      "swap_note": "host swappiness=60 shifted +81.15 MiB cold pages (23.7 GiB RAM free, llama-server RSS flat 12640 MiB)",
+      "post_idle_vram_used_mib": 57.14,
+      "post_idle_runtime_status": "suspended"
+    },
+    "gate5_patch_export_and_release": {
+      "pass": true,
+      "patch_count": 13,
+      "git_am_byte_identical_verify": "PASS"
+    }
+  }
+}
