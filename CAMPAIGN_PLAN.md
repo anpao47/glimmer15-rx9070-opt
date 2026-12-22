@@ -22,7 +22,14 @@
 - **Track 1D (COMPLETE — `0012..0013`):** Busy-aware dynamic prefill ITL cap (`110/64`), `dual_16k` passkey harness, `plugins/baki-glimmer-budget/` (`7/7` tests), 18-item paired quality screen vs `inkling-2-mini V21`.
 - **Track 1E (COMPLETE):** All 5 gates passed, 13 patches exported & `git am`-verified byte-identical, `MANIFEST.json` + `PHASE1_REPORT.md` + proposed (unapplied) `llama-swap` cutover diff, tagged `glimmer15-opt1-rc1`.
 
-## Phase 2 Candidates (Future, After Operator Cutover Decision)
-- Full `SWE-bench` / `LCB v6` / `BFCL` evaluation comparing `glimmer15-opt1` (`IQ3_XXS`) vs optional `IQ3_S` backbone.
-- Operator-approved `llama-swap` cutover on `<BAKI_HOST>:8000` (proposed diff in `handoff/PHASE1_REPORT.md`).
-- Optional `DFlash-2` FFN quant (`Q4_K_M -> IQ4_NL`), sibling dense `MMVQ` (`STRATA 0059`), and `0035`-style decode-priority interleaving if `< 200 ms` strict worst-case ITL ceiling is desired.
+## Live Cutover (2026-12-22 — COMPLETE)
+- **`glimmer-1.5-30b`** is live on `llama-swap` (`<BAKI_HOST>:8000`, `ttl: 600`) alongside intact **`inkling-2-mini`** (`~/.config/llama-swap/config.yaml.bak.20261222` backup preserved).
+- Immutable binary snapshot: `releases/phase1_opt1_rc1/` (`candidate_bin_SHA256SUMS`-verified by `/home/<user>/.local/bin/run-fleet-glimmer`).
+- Hermes middleware installed at `~/.hermes/plugins/baki-glimmer-budget/`.
+
+## Phase 2 — `glimmer15-opt2` (Handoff Ready — see `handoff/phase2-hip-opt2-handoff/`)
+- **Track 2A:** RDNA 4 `WMMA J=16` (`v_wmma_i32_16x16x16_iu8`) for `IQ3_S/IQ3_XXS/IQ2_S/Q2_K/Q3_K` (`~40%` of live GPU time) + fix `J=32` `IQ2/IQ3` VGPR spills & tune `J=32/80` prefill tiles (`11.4%`).
+- **Track 2B:** Fused dense `ffn_gate + ffn_up + SwiGLU` in `MMQ J=16` + `STRATA 0059` sibling dense `MMVQ` (`11.0%`, beating stock VK1 raw `tg128 = 41.17`).
+- **Track 2C:** Adaptive per-slot `DFlash-2` `n_draft ∈ {7, 11, 15}` + offline frequency-sorted `32K–48K` draft `lm_head` (`output.weight IQ4_XS 3.5%`, lossless target parity) + drafter FFN quant (`Q4_K_M -> IQ4_NL/Q4_0`) & `mmq_few` `src1_q8_1` cache.
+- **Track 2D:** `qwen4-opt19a 0035` decode-priority prefill interleaving + draft-time-aware ITL budget (`304.4 ms -> <= 180 ms` strict `itl_max`) + `--mlock` swap hygiene + `ISTA-DASLab` `IQ3_S` backbone quality A/B vs `IQ3_XXS` & `inkling-2-mini V21`.
+- **Track 2E:** 5-gate certification incl. 60-min soak, patch export, `MANIFEST.json`, `PHASE2_REPORT.md`, tag `glimmer15-opt2-rc1`, and unapplied promotion diff (`releases/phase1_opt1_rc1` → `releases/phase2_opt2_rc1`).

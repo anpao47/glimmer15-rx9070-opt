@@ -3,7 +3,9 @@
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
 - **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tag **`glimmer15-opt1-rc1`**)
+- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** active alongside `inkling-2-mini` (`ttl: 600`, immutable snapshot `releases/phase1_opt1_rc1/`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
+- **Phase 2 Handoff:** [`handoff/phase2-hip-opt2-handoff/`](handoff/phase2-hip-opt2-handoff/) ([`PHASE2_HANDOFF.md`](handoff/phase2-hip-opt2-handoff/PHASE2_HANDOFF.md) · [`GOAL_PHASE2_PROMPT.md`](handoff/phase2-hip-opt2-handoff/GOAL_PHASE2_PROMPT.md) · [`state_phase2.json`](handoff/phase2-hip-opt2-handoff/state_phase2.json))
 - **Patch Series:** [`patches/0001..0013`](patches/) (`git am` verified byte-identical on `llama.cpp` `471dec17aa`)
 - **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
 

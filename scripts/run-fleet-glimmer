@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+PORT="${PORT:?PORT must be provided by llama-swap}"
+root="$HOME/.gemini/antigravity/scratch/glimmer15-baki-opt"
+rocm_lib="$HOME/.gemini/antigravity/scratch/inkling2-baki-starter-kit/toolchain/rocm-10.3.0a20261126/lib"
+rel="$root/releases/phase1_opt1_rc1"
+weights="$root/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf"
+draft="$root/models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+model="glimmer-1.5-30b"
+lock="$HOME/.config/fleet-inference/baki-glimmer.lock"
+mkdir -p "$HOME/.config/fleet-inference"
+touch "$lock"
+exec 9<>"$lock"
+flock -n 9
+
+export HIP_VISIBLE_DEVICES=0 ROCR_VISIBLE_DEVICES=0
+export LD_LIBRARY_PATH="$rel/bin:$rocm_lib"
+bin="$rel/bin/llama-server"
+
+manifest="$rel/candidate_bin_SHA256SUMS"
+test -n "$manifest"
+(cd "$rel"; sha256sum -c --quiet "$manifest")
+printf '%s  %s\n%s  %s\n' \
+  744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762 "$weights" \
+  06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9 "$draft" | sha256sum -c --quiet
+
+if pgrep -x llama-server >/dev/null; then echo 'STOP: existing llama-server process'; exit 1; fi
+gpu=/sys/class/drm/card1/device
+read -r total <"$gpu/mem_info_vram_total"
+read -r used <"$gpu/mem_info_vram_used"
+(( total >= 15000*1024*1024 && total-used >= 14000*1024*1024 ))
+junction=$(grep -il '^junction$' "$gpu"/hwmon/hwmon*/temp*_label)
+junction="${junction%_label}_input"
+test -r "$junction"
+
+p=
+cleanup() { if [[ -n "$p" ]]; then kill "$p" 2>/dev/null || :; wait "$p" 2>/dev/null || :; fi; }
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+
+"$bin" -m "$weights" --alias "$model" \
+  --host 127.0.0.1 --port "$PORT" \
+  --no-webui --no-webui-mcp-proxy \
+  -np 2 -c 131072 -ngl 99 -fa on \
+  --device ROCm0 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 --jinja \
+  --reasoning-format auto --reasoning-budget 3072 \
+  --reasoning-budget-message $'\nOkay, I have thought enough. Let me give my final answer clearly now.' \
+  --model-draft "$draft" -ngld 99 --spec-type draft-dflash \
+  --spec-draft-device ROCm0 --spec-draft-n-max 15 \
+  --spec-draft-batch-slots 1 --spec-draft-batch-n 7 \
+  --prefill-itl-target-ms 110 --prefill-itl-min-chunk 64 9>&- &
+p=$!
+
+bad_temp=0
+while kill -0 "$p" 2>/dev/null; do
+  read -r used <"$gpu/mem_info_vram_used"
+  if (( total-used < 512*1024*1024 )); then echo 'STOP: GPU reserve guard'; exit 1; fi
+  if read -r temperature <"$junction" 2>/dev/null; then
+    bad_temp=0
+    if (( temperature >= 101000 )); then echo 'STOP: GPU thermal guard'; exit 1; fi
+  else
+    bad_temp=$((bad_temp + 1))
+    if (( bad_temp >= 3 )); then echo 'STOP: GPU telemetry unreadable'; exit 1; fi
+  fi
+  sleep 2
+done
+wait "$p"
