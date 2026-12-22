@@ -1,0 +1,112 @@
+=== rocprofv3: HIP tg32 (raw, d=0) (total=827.46 ms, calls=44880) ===
+ #     %   Total ms    Calls    Avg us  Kernel
+ 1  19.29%    159.64     2013     79.30  void mul_mat_vec_q<(ggml_type)21, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 2  16.60%    137.38     1749     78.55  void mul_mat_vec_q<(ggml_type)18, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 3  15.99%    132.33     1452     91.14  void mul_mat_vec_q<(ggml_type)22, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 4   6.01%     49.70      990     50.21  void mul_mat_vec_q<(ggml_type)11, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 5   5.63%     46.60      297    156.90  void mul_mat_vec_q<(ggml_type)23, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 6   5.21%     43.08      693     62.17  void mul_mat_vec_q<(ggml_type)10, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 7   4.55%     37.63      726     51.83  void mul_mat_vec_q<(ggml_type)17, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+ 8   3.45%     28.52      132    216.03  void mul_mat_vec_q<(ggml_type)18, 1, true, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_
+ 9   3.28%     27.13      627     43.27  void mul_mat_vec_q<(ggml_type)16, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+10   2.26%     18.68     3432      5.44  void mul_mat_vec_q<(ggml_type)8, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_
+11   1.93%     15.95       66    241.62  void mul_mat_vec_q<(ggml_type)21, 1, true, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_
+12   1.85%     15.30      363     42.15  void mul_mat_vec_q<(ggml_type)19, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+13   1.79%     14.85       66    224.98  void mul_mat_vec_q<(ggml_type)22, 1, true, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_
+14   1.60%     13.24      429     30.86  void mul_mat_vec_q<(ggml_type)29, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+15   1.52%     12.59     3465      3.63  void rms_norm_f32<float, 1024, 4, true, true, false, false, float, block_q8_1>(float const*, float*, int, int, int, long
+16   1.35%     11.19      264     42.38  void mul_mat_vec_q<(ggml_type)42, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args
+17   1.09%      9.05     3399      2.66  void rms_norm_f32<float, 1024, 4, true, true, true, false, float, void>(float const*, float*, int, int, int, long, long,
+18   1.04%      8.64     1716      5.03  void flash_attn_tile<128, 128, 1, 8, false, false, (ggml_type)8, (ggml_type)8, false, false>(HIP_vector_type<float, 2u> 
+19   0.81%      6.68     2574      2.60  void rms_norm_mul_rope<64, false, float, float, true>(float const*, float*, int, int, int, long, long, long, long, long,
+20   0.74%      6.10     3432      1.78  _ZL16k_set_rows_quantIfl10block_q8_0Li32ETnPFvPKfPT1_EXadL_ZL23quantize_f32_q8_0_blockS2_PS0_EEEvPKT_PKT0_S4_lllllllllll
+--- Family Rollup (HIP tg32 (raw, d=0)) ---
+  91.91%    760.53 ms    13464 calls  mul_mat_vec_q (MMVQ)
+   3.62%     29.94 ms    10362 calls  rms_norm
+   1.51%     12.51 ms     3432 calls  flash_attn
+   0.93%      7.72 ms     6864 calls  void fwht_cuda
+   0.74%      6.10 ms     3432 calls  _ZL16k_set_rows_quantIfl10block_q8_0Li32ETnPFvPKfPT1_EXadL_ZL23quantize_f32_q8_0_blockS2_PS0_EEEvPKT_PKT0_S4_llllllllllllll15HIP_vector_typeIjLj3EESF_SF_SF_SF_
+   0.56%      4.62 ms     3465 calls  quantize_*_q8_1
+   0.50%      4.18 ms     3135 calls  void unary_gated_op_kernel
+   0.16%      1.32 ms      420 calls  __amd_rocclr_copyBuffer
+   0.02%      0.14 ms       99 calls  void k_get_rows_float
+   0.02%      0.14 ms      108 calls  __amd_rocclr_fillBufferUnAligned
+   0.01%      0.12 ms       33 calls  void scale_f32
+   0.01%      0.09 ms       33 calls  softcap_f32
+   0.01%      0.06 ms       33 calls  void k_bin_bcast
+
+=== rocprofv3: HIP pp512 (raw, d=0) (total=833.87 ms, calls=3750) ===
+ #     %   Total ms    Calls    Avg us  Kernel
+ 1  18.58%    154.90      128   1210.13  void mul_mat_q<(ggml_type)21, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 2  17.74%    147.91      116   1275.10  void mul_mat_q<(ggml_type)18, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 3  16.20%    135.08       96   1407.05  void mul_mat_q<(ggml_type)22, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 4  10.14%     84.54       46   1837.72  void mul_mat_q<(ggml_type)10, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+ 5   9.37%     78.14       60   1302.33  void mul_mat_q<(ggml_type)11, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 6   4.52%     37.69       44    856.68  void mul_mat_q<(ggml_type)17, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 7   3.18%     26.53       38    698.15  void mul_mat_q<(ggml_type)16, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 8   2.47%     20.63       20   1031.64  void mul_mat_q<(ggml_type)19, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+ 9   2.27%     18.93      104    182.06  void unary_gated_op_kernel<&(op_silu(float)), float>(float const*, float const*, float*, long, long, long, long)
+10   2.24%     18.71      208     89.95  void mul_mat_q<(ggml_type)8, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+11   2.12%     17.67      768     23.00  void quantize_mmq_q8_1<float, (mmq_q8_1_ds_layout)0, false>(float const*, int const*, void*, long, long, long, long, lon
+12   1.96%     16.37       16   1023.07  void mul_mat_q<(ggml_type)42, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+13   1.66%     13.84      104    133.12  void flash_attn_ext_f16<128, 128, 8, 8, false, false, false, false, (ggml_type)1, (ggml_type)1>(HIP_vector_type<float, 2
+14   1.12%      9.37        6   1561.66  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB1_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_
+15   1.12%      9.34      206     45.33  void rms_norm_f32<float, 1024, 4, true, true, true, false, float, void>(float const*, float*, int, int, int, long, long,
+16   1.00%      8.36       16    522.62  void mul_mat_q<(ggml_type)23, 128, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int 
+17   0.90%      7.47       20    373.56  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT64x64x64_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL
+18   0.53%      4.40      208     21.18  void rms_norm_f32<float, 1024, 4, true, true, false, false, float, void>(float const*, float*, int, int, int, long, long
+19   0.49%      4.09      156     26.22  void rms_norm_mul_rope<64, false, float, float, true>(float const*, float*, int, int, int, long, long, long, long, long,
+20   0.43%      3.59       26    137.99  void dequantize_block_iq1_m<__half>(void const*, __half*)
+--- Family Rollup (HIP pp512 (raw, d=0)) ---
+  87.82%    732.29 ms      796 calls  mul_mat_q (MMQ)
+   2.62%     21.82 ms      208 calls  void unary_gated_op_kernel
+   2.19%     18.22 ms      628 calls  rms_norm
+   2.19%     18.22 ms      802 calls  quantize_*_q8_1
+   1.66%     13.84 ms      104 calls  flash_attn
+   1.12%      9.37 ms        6 calls  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB1_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA8_GRVWB8_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU2_IA0_K1_LDSSI0_LDSTI0_LBSPPA512_LBSPPB128_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA16_LPB16_LPMXSA0_LPMXSB0_LPM0_LRVW8_LWPMn1_MIAV1_MIWT8_2_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PAP0_PGL0_PGR2_PLR1_PKA0_RAP0_SGROB0_SIA2_SS0_SPO0_SRVW0_SSO0_SVW8_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSM1_ULSGRO1_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI0_VSn1_VWA8_VWB2_WSGRA0_WSGRB0_WS32_WG16_8_1_WGMXCC1
+   0.90%      7.47 ms       20 calls  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT64x64x64_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA0_DTVB1_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA8_GRVWB8_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA256_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA16_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVW8_LWPMn1_MIAV1_MIWT2_2_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB4_ONLL0_PAP0_PGL0_PGR2_PLR1_PKA0_RAP0_SGROB0_SIA3_SS1_SPO0_SRVW0_SSO0_SVW2_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSM1_ULSGRO0_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI0_VSn1_VWA2_VWB2_WSGRA0_WSGRB0_WS32_WG32_4_1_WGMXCC1
+   0.47%      3.92 ms      234 calls  dequantize
+   0.38%      3.13 ms       12 calls  mul_mat_vec_q (MMVQ)
+   0.37%      3.09 ms      416 calls  void fwht_cuda
+   0.13%      1.05 ms       26 calls  void convert_unary_cont_vec4
+   0.10%      0.79 ms      168 calls  __amd_rocclr_copyBuffer
+   0.05%      0.44 ms      208 calls  _ZL16k_set_rows_quantIfl10block_q8_0Li32ETnPFvPKfPT1_EXadL_ZL23quantize_f32_q8_0_blockS2_PS0_EEEvPKT_PKT0_S4_llllllllllllll15HIP_vector_typeIjLj3EESF_SF_SF_SF_
+   0.02%      0.16 ms      110 calls  __amd_rocclr_fillBufferUnAligned
+
+=== rocprofv3: HIP DFlash-2 live (n_max=15, n=96) (total=1464.05 ms, calls=50547) ===
+ #     %   Total ms    Calls    Avg us  Kernel
+ 1  10.55%    154.44     1170    132.00  void mul_mat_q<(ggml_type)21, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+ 2  10.42%    152.51     1098    138.90  void mul_mat_q<(ggml_type)18, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+ 3   8.73%    127.88      864    148.01  void mul_mat_q<(ggml_type)22, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+ 4   5.36%     78.44      414    189.48  void mul_mat_q<(ggml_type)10, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+ 5   4.79%     70.15      540    129.91  void mul_mat_q<(ggml_type)11, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+ 6   4.67%     68.31     1074     63.60  void mul_mat_q_few_wmma<(ggml_type)12, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,
+ 7   3.59%     52.54     1872     28.06  void mul_mat_q<(ggml_type)8, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int co
+ 8   3.40%     49.81       38   1310.85  void mul_mat_q<(ggml_type)23, 16, true, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int co
+ 9   2.75%     40.20      396    101.52  void mul_mat_q<(ggml_type)17, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+10   2.30%     33.67      260    129.48  void dequantize_block_iq1_m<__half>(void const*, __half*)
+11   2.21%     32.35       57    567.56  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT16x32x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_B
+12   2.01%     29.42       64    459.67  void mul_mat_q<(ggml_type)21, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+13   1.94%     28.41      342     83.07  void mul_mat_q<(ggml_type)16, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+14   1.89%     27.73       58    478.14  void mul_mat_q<(ggml_type)18, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+15   1.78%     26.11       48    544.06  void mul_mat_q<(ggml_type)22, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+16   1.43%     20.87     1092     19.12  void flash_attn_ext_f16<128, 128, 8, 8, false, false, false, false, (ggml_type)1, (ggml_type)1>(HIP_vector_type<float, 2
+17   1.37%     20.05      198    101.25  void mul_mat_q<(ggml_type)19, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+18   1.10%     16.10      144    111.80  void mul_mat_q<(ggml_type)42, 16, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+19   1.05%     15.30     7794      1.96  void quantize_mmq_q8_1<float, (mmq_q8_1_ds_layout)0, false>(float const*, int const*, void*, long, long, long, long, lon
+20   0.98%     14.38       30    479.26  void mul_mat_q<(ggml_type)11, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c
+--- Family Rollup (HIP DFlash-2 live (n_max=15, n=96)) ---
+  73.76%   1079.94 ms     9269 calls  mul_mat_q (MMQ)
+  12.87%    188.39 ms     2124 calls  mul_mat_vec_q (MMVQ)
+   2.52%     36.86 ms     2526 calls  dequantize
+   2.21%     32.35 ms       57 calls  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT16x32x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA0_DTVB1_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA8_GRVWB8_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA512_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA16_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVW8_LWPMn1_MIAV1_MIWT1_1_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB16_ONLL0_PAP0_PGL0_PGR1_PLR1_PKA0_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW8_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSM1_ULSGRO0_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI0_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS32_WG16_4_1_WGMXCC1
+   2.09%     30.58 ms     2810 calls  flash_attn
+   1.68%     24.61 ms     8421 calls  rms_norm
+   1.15%     16.86 ms     8595 calls  quantize_*_q8_1
+   0.76%     11.20 ms     2701 calls  void unary_gated_op_kernel
+   0.52%      7.56 ms      180 calls  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT32x16x256_MI16x16x1_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA1_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS1_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA8_GRVWB8_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU1_IA0_K1_LDSSI0_LDSTI0_LBSPPA0_LBSPPB512_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB16_LPMXSA0_LPMXSB0_LPM0_LRVW8_LWPMn1_MIAV1_MIWT1_1_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA16_NLCB1_ONLL0_PAP0_PGL0_PGR1_PLR1_PKA0_RAP0_SGROB0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW8_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSM1_ULSGRO0_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGRO1_USI0_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS32_WG32_2_1_WGMXCC1
+   0.45%      6.61 ms     5200 calls  void fwht_cuda
+   0.41%      6.00 ms     2226 calls  void k_bin_bcast
+   0.32%      4.69 ms     2600 calls  _ZL16k_set_rows_quantIfl10block_q8_0Li32ETnPFvPKfPT1_EXadL_ZL23quantize_f32_q8_0_blockS2_PS0_EEEvPKT_PKT0_S4_llllllllllllll15HIP_vector_typeIjLj3EESF_SF_SF_SF_
+   0.26%      3.76 ms      210 calls  top_k / argsort
+   0.21%      3.04 ms        3 calls  Cijk_Alik_Bljk_HSS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB1_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL1_BS1_CD1_1_CLR1_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA8_GRVWB8_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU2_IA0_K1_LDSSI0_LDSTI0_LBSPPA512_LBSPPB128_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA16_LPB16_LPMXSA0_LPMXSB0_LPM0_LRVW8_LWPMn1_MIAV1_MIWT8_2_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTG0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVG0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL0_PAP0_PGL0_PGR2_PLR1_PKA0_RAP0_SGROB0_SIA2_SS0_SPO0_SRVW0_SSO0_SVW8_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMLWS0_TDMPLB0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THG0_THMXSA0_THMXSB0_THM0_THWS0_TPSN_TLDS1_TLDSM1_ULSGRO1_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI0_VSn1_VWA8_VWB2_WSGRA0_WSGRB0_WS32_WG16_8_1_WGMXCC1
