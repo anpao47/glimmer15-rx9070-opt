@@ -2,34 +2,35 @@
 
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tag **`glimmer15-opt1-rc1`**)
-- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** active alongside `inkling-2-mini` (`ttl: 600`, immutable snapshot `releases/phase1_opt1_rc1/`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`)
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**)
+- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** currently serves immutable `releases/phase1_opt1_rc1/` alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). **`releases/phase2_opt2_rc1/`** is staged and certified awaiting operator promotion approval (see unapplied diff in [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md)).
+- **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
-- **Phase 2 Handoff:** [`handoff/phase2-hip-opt2-handoff/`](handoff/phase2-hip-opt2-handoff/) ([`PHASE2_HANDOFF.md`](handoff/phase2-hip-opt2-handoff/PHASE2_HANDOFF.md) · [`GOAL_PHASE2_PROMPT.md`](handoff/phase2-hip-opt2-handoff/GOAL_PHASE2_PROMPT.md) · [`state_phase2.json`](handoff/phase2-hip-opt2-handoff/state_phase2.json))
-- **Patch Series:** [`patches/0001..0013`](patches/) (`git am` verified byte-identical on `llama.cpp` `471dec17aa`)
+- **Patch Series:** [`patches/0001..0020`](patches/) (`git am` verified byte-identical to `0743da2` on `llama.cpp` `471dec17aa`)
 - **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
 
-## Certified Phase 1 Results (`glimmer15-opt1-rc1`, `2×64K`, `q8_0/q8_0`)
+## Certified Phase 2 Results (`glimmer15-opt2-rc1`, `2×64K`, `q8_0/q8_0`)
 
-All 5 certification gates **PASS** (ELF `476` audited kernels / `0` spills, `test-backend-ops` 100% + `test-chat` PASS, counterbalanced ABBA + `2,711.6 MiB` free VRAM + `0.0 MiB` swap delta, 30-min guarded soak `0` errors / `168/168` passkeys / `-2.19 MiB` VRAM drift, clean patch export).
+All 5 certification gates **PASS** (ELF `444` audited new/modified kernels / `0` spills / `0` private, `test-backend-ops` 100% + `test-chat` PASS, symmetric 6-way ABBAs + `2,869.2 MiB` loaded free VRAM + `0.0 MiB` swap delta, 60-min guarded soak `0` errors / `401/401` passkeys / `-3.70 MiB` VRAM drift, 20 patches `git am`-verified byte-identical).
 
-| Metric | Stock Phase 0 HIP (`build-hip/`) | **`glimmer15-opt1-rc1`** | Delta |
-|---|---:|---:|---:|
-| Raw `llama-bench` `d=0` `tg128` | `35.41 tok/s` | **`40.34 tok/s`** | **`+13.93%`** |
-| Raw `llama-bench` `d=8K` / `49K` `tg128` | `34.59` / `33.16` | **`39.32` / `37.50`** | **`+13.67%` / `+13.10%`** |
-| Raw `llama-bench` `d=0` `p16` / `p2048` | `296.67` / `1,179.12` | **`336.09` / `1,206.39`** | **`+13.29%` / `+2.31%`** |
-| `DFlash-2` 5-Workload Mean (`n_max=15`) | `92.98 tok/s` | **`111.91 tok/s`** | **`+20.36%`** |
-| `2×64K` `q8_0/q8_0` Peak / Free VRAM | `13,762.8` / `2,541.2 MiB` | **`13,592.4` / `2,711.6 MiB`** | **`+170.4 MiB` free** |
-| `16K` / `48K` / `56K 3-depth` Needle | `3/3 (103.95 tg)` | **`3/3 (120.55 tg)`** | **`+16.0%` tg, `100%` hit** |
-| `dual_16k` Concurrent `sum_tg` | `61.48 tok/s` | **`93.88 tok/s`** | **`+52.7%`** |
-| Slot-1 ITL Freeze (16K prefill stall) | `1,919.71 ms` | **`304.37 ms` max (`151.38 ms` p95)** | **`-84.1%` (`6.3×` lower)** |
-| Quality Screen (18-item vs `inkling-2-mini V21`) | — | **`16/18`** *(vs `18/18`; `+1.4%` coding & `+8.2%` tool speed, `+1.1 GiB` more free VRAM)* | — |
+| Metric | Stock Phase 0 HIP (`build-hip/`) | Phase 1 (`glimmer15-opt1-rc1`) | **Phase 2 (`glimmer15-opt2-rc1`)** | vs Stock HIP | vs Phase 1 |
+|---|---:|---:|---:|---:|---:|
+| Raw `llama-bench` `d=0` `tg128` | `35.40 tok/s` | `40.32 tok/s` | **`41.44 tok/s`** *(beats VK1 `41.17`)* | **`+17.06%`** | **`+2.76%`** |
+| Raw `llama-bench` `d=8K` / `49K` `tg128` | `34.62` / `33.16` | `39.34` / `37.50` | **`40.42` / `38.48`** | **`+16.76%` / `+16.07%`** | **`+2.74%` / `+2.64%`** |
+| Raw `llama-bench` `d=0` `p16` / `p32` | `286.60` / `458.03` | `329.93` / `478.01` | **`425.48` / `570.20`** | **`+48.46%` / `+24.49%`** | **`+28.96%` / `+19.29%`** |
+| Raw `llama-bench` `d=0` `p512` / `p2048` | `1,189.20` / `1,178.52` | `1,223.37` / `1,206.87` | **`1,248.75` / `1,232.10`** | **`+5.01%` / `+4.55%`** | **`+2.07%` / `+2.09%`** |
+| `DFlash-2` 5-Workload Mean (`n_max=15`) | `93.00 tok/s` | `111.93 tok/s` | **`133.10 tok/s`** | **`+43.13%`** | **`+18.92%`** |
+| `2×64K` `q8_0/q8_0` Loaded / Free VRAM | `13,762.8` / `2,541.2 MiB` | `13,592.4` / `2,711.6 MiB` | **`13,434.8` / `2,869.2 MiB`** | **`+328.0 MiB` free** | **`+157.6 MiB` free** |
+| `16K` / `48K` / `56K 3-depth` Needle | `3/3 (103.95 tg)` | `3/3 (120.55 tg)` | **`3/3 (143.91 tg)`** | **`+38.4%` tg** | **`+19.4%` tg** |
+| `dual_16k` Concurrent `sum_tg` | `61.48 tok/s` | `93.88 tok/s` | **`129.20 tok/s`** | **`+110.1%`** | **`+37.6%`** |
+| Slot-1 ITL Freeze (16K prefill stall) | `1,919.71 ms` | `304.37 ms` (`151.4` p95) | **`151.2 ms` max (`139.1` p95)** | **`-92.1%` (`12.7×`)** | **`-50.3%` (`2.0×`)** |
+| 36-Item Quality Gate (`12/12/12`) | — | — | **`35/36`** @ **`161.79 tok/s`** *(vs `inkling-2-mini V21` `36/36 @ 148.58`)* | — | **`+8.9%` faster, `+1.1 GiB` free** |
 
 ## Directory Layout
 
-* `patches/` — 13 clean `llama.cpp` patches (`0001..0013`) off `471dec17aa`
+* `patches/` — 20 clean `llama.cpp` patches (`0001..0020`) off `471dec17aa`
 * `plugins/baki-glimmer-budget/` — Hermes `llm_request` budget, sampling & coding step-budget middleware
-* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `quality_screen.py`, `phase1_soak.py`
-* `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`
-* `runs/phase0/`, `runs/phase1/` — Recorded benchmark JSONs & `MANIFEST.json`
-* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md) and [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md)
+* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `quality_screen.py`, `quality_screen_v2.py`, `phase1_soak.py`
+* `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`, `quality_screen_v2.py`
+* `runs/phase0/`, `runs/phase1/`, `runs/phase2/` — Recorded benchmark JSONs & `MANIFEST.json`
+* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), and [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md)

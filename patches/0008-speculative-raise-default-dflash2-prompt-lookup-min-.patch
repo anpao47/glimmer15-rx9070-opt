@@ -1,7 +1,7 @@
 From 9ed46ea72dc3d16d2b996f76504b0372d5a14abc Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:16:53 -0500
-Subject: [PATCH 08/13] speculative: raise default dflash2 prompt-lookup min to
+Subject: [PATCH 08/20] speculative: raise default dflash2 prompt-lookup min to
  16
 
 ---

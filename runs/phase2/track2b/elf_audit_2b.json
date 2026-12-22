@@ -1,0 +1,39 @@
+{
+  "binary": "build-hip-opt2/bin/libggml-hip.so",
+  "embedded_elfs": 164,
+  "total_kernels": 10945,
+  "stubs_filtered": 2930,
+  "categories": {
+    "wmma_single": {
+      "count": 32,
+      "spills": 0,
+      "max_vgpr": 165,
+      "spill_details": []
+    },
+    "wmma_swiglu": {
+      "count": 28,
+      "spills": 0,
+      "max_vgpr": 256,
+      "spill_details": []
+    },
+    "mmvq_mixed_swiglu": {
+      "count": 108,
+      "spills": 0,
+      "max_vgpr": 142,
+      "spill_details": []
+    },
+    "mmvq_pair": {
+      "count": 4,
+      "spills": 0,
+      "max_vgpr": 57,
+      "spill_details": []
+    },
+    "mmq_j32": {
+      "count": 100,
+      "spills": 0,
+      "max_vgpr": 163,
+      "spill_details": []
+    }
+  },
+  "total_audited_spills": 0
+}

@@ -1,0 +1,203 @@
+{
+  "total_ms": 926.13,
+  "total_calls": 42696,
+  "buckets": {
+    "mmvq_other": {
+      "ms": 420.76,
+      "pct": 45.43,
+      "calls": 11019
+    },
+    "mmvq_mixed_swiglu": {
+      "ms": 255.74,
+      "pct": 27.61,
+      "calls": 1438
+    },
+    "mul_mat_q_other": {
+      "ms": 142.6,
+      "pct": 15.4,
+      "calls": 411
+    },
+    "rms_norm": {
+      "ms": 33.99,
+      "pct": 3.67,
+      "calls": 11296
+    },
+    "flash_attn": {
+      "ms": 17.07,
+      "pct": 1.84,
+      "calls": 3744
+    },
+    "wmma_swiglu": {
+      "ms": 15.28,
+      "pct": 1.65,
+      "calls": 51
+    },
+    "wmma_single": {
+      "ms": 14.63,
+      "pct": 1.58,
+      "calls": 313
+    },
+    "other": {
+      "ms": 12.48,
+      "pct": 1.35,
+      "calls": 6507
+    },
+    "fwht": {
+      "ms": 11.6,
+      "pct": 1.25,
+      "calls": 7488
+    },
+    "quantize_mmq_q8_1": {
+      "ms": 1.57,
+      "pct": 0.17,
+      "calls": 217
+    },
+    "quantize_mmq_few_q8_1": {
+      "ms": 0.41,
+      "pct": 0.04,
+      "calls": 212
+    }
+  },
+  "top20": [
+    {
+      "ms": 84.659,
+      "pct": 9.14,
+      "calls": 1457,
+      "avg_us": 58.11,
+      "name": "void mul_mat_vec_q<(ggml_type)21, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 57.947,
+      "pct": 6.26,
+      "calls": 1122,
+      "avg_us": 51.65,
+      "name": "void mul_mat_vec_q<(ggml_type)18, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 47.441,
+      "pct": 5.12,
+      "calls": 282,
+      "avg_us": 168.23,
+      "name": "void mul_mat_vec_q<(ggml_type)23, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 33.006,
+      "pct": 3.56,
+      "calls": 158,
+      "avg_us": 208.9,
+      "name": "void mul_mat_vec_q_mixed_swiglu<(ggml_type)21, (ggml_type)18, 1, 2>(void const*, void const*, void const*, float*, int, int, int, int, int, int)"
+    },
+    {
+      "ms": 31.648,
+      "pct": 3.42,
+      "calls": 775,
+      "avg_us": 40.84,
+      "name": "void mul_mat_vec_q<(ggml_type)11, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 28.287,
+      "pct": 3.05,
+      "calls": 620,
+      "avg_us": 45.62,
+      "name": "void mul_mat_vec_q<(ggml_type)22, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 27.92,
+      "pct": 3.01,
+      "calls": 64,
+      "avg_us": 436.24,
+      "name": "void mul_mat_q<(ggml_type)21, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int const*, int const*, ggml_cuda_mm_id_tile_spec const*, void*, float*, float const*, ggml_glu_op, float, float const*, float const*, HIP_vector_type<unsigned int, 3u>, int, int, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, ggml_type)"
+    },
+    {
+      "ms": 26.277,
+      "pct": 2.84,
+      "calls": 58,
+      "avg_us": 453.05,
+      "name": "void mul_mat_q<(ggml_type)18, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int const*, int const*, ggml_cuda_mm_id_tile_spec const*, void*, float*, float const*, ggml_glu_op, float, float const*, float const*, HIP_vector_type<unsigned int, 3u>, int, int, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, ggml_type)"
+    },
+    {
+      "ms": 25.226,
+      "pct": 2.72,
+      "calls": 48,
+      "avg_us": 525.55,
+      "name": "void mul_mat_q<(ggml_type)22, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int const*, int const*, ggml_cuda_mm_id_tile_spec const*, void*, float*, float const*, ggml_glu_op, float, float const*, float const*, HIP_vector_type<unsigned int, 3u>, int, int, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, ggml_type)"
+    },
+    {
+      "ms": 23.536,
+      "pct": 2.54,
+      "calls": 155,
+      "avg_us": 151.85,
+      "name": "void mul_mat_vec_q_mixed_swiglu<(ggml_type)10, (ggml_type)22, 1, 2>(void const*, void const*, void const*, float*, int, int, int, int, int, int)"
+    },
+    {
+      "ms": 22.877,
+      "pct": 2.47,
+      "calls": 124,
+      "avg_us": 184.49,
+      "name": "void mul_mat_vec_q_mixed_swiglu<(ggml_type)18, (ggml_type)22, 1, 2>(void const*, void const*, void const*, float*, int, int, int, int, int, int)"
+    },
+    {
+      "ms": 22.769,
+      "pct": 2.46,
+      "calls": 124,
+      "avg_us": 183.62,
+      "name": "void mul_mat_vec_q_mixed_swiglu<(ggml_type)22, (ggml_type)18, 1, 2>(void const*, void const*, void const*, float*, int, int, int, int, int, int)"
+    },
+    {
+      "ms": 22.514,
+      "pct": 2.43,
+      "calls": 124,
+      "avg_us": 181.57,
+      "name": "void mul_mat_vec_q<(ggml_type)18, 1, true, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 15.989,
+      "pct": 1.73,
+      "calls": 3224,
+      "avg_us": 4.96,
+      "name": "void mul_mat_vec_q<(ggml_type)8, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 15.796,
+      "pct": 1.71,
+      "calls": 527,
+      "avg_us": 29.97,
+      "name": "void mul_mat_vec_q<(ggml_type)17, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 14.719,
+      "pct": 1.59,
+      "calls": 403,
+      "avg_us": 36.52,
+      "name": "void mul_mat_vec_q<(ggml_type)10, 1, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args_device, void*, ggml_type, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, HIP_vector_type<unsigned int, 3u>, unsigned int, unsigned int, unsigned int, unsigned int)"
+    },
+    {
+      "ms": 14.59,
+      "pct": 1.58,
+      "calls": 30,
+      "avg_us": 486.32,
+      "name": "void mul_mat_q<(ggml_type)11, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int const*, int const*, ggml_cuda_mm_id_tile_spec const*, void*, float*, float const*, ggml_glu_op, float, float const*, float const*, HIP_vector_type<unsigned int, 3u>, int, int, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, ggml_type)"
+    },
+    {
+      "ms": 14.0,
+      "pct": 1.51,
+      "calls": 23,
+      "avg_us": 608.69,
+      "name": "void mul_mat_q<(ggml_type)10, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int const*, int const*, ggml_cuda_mm_id_tile_spec const*, void*, float*, float const*, ggml_glu_op, float, float const*, float const*, HIP_vector_type<unsigned int, 3u>, int, int, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, int, int, int, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, ggml_type)"
+    },
+    {
+      "ms": 13.846,
+      "pct": 1.5,
+      "calls": 93,
+      "avg_us": 148.88,
+      "name": "void mul_mat_vec_q_mixed_swiglu<(ggml_type)11, (ggml_type)29, 1, 2>(void const*, void const*, void const*, float*, int, int, int, int, int, int)"
+    },
+    {
+      "ms": 12.993,
+      "pct": 1.4,
+      "calls": 3570,
+      "avg_us": 3.64,
+      "name": "void rms_norm_f32<float, 1024, 4, true, true, false, false, float, block_q8_1>(float const*, float*, int, int, int, long, long, long, float, float const*, long, long, long, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, float const*, long, long, long, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, HIP_vector_type<unsigned int, 3u>, float, rms_norm_convert_dst<block_q8_1>)"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "commit": "6771a04",
+  "total_audited": 273,
+  "total_spills": 0,
+  "categories": {
+    "wmma_single": {
+      "count": 32,
+      "spills": 0,
+      "max_vgpr": 165
+    },
+    "wmma_swiglu": {
+      "count": 29,
+      "spills": 0,
+      "max_vgpr": 256
+    },
+    "mmvq_mixed_swiglu": {
+      "count": 108,
+      "spills": 0,
+      "max_vgpr": 142
+    },
+    "mmvq_pair": {
+      "count": 4,
+      "spills": 0,
+      "max_vgpr": 57
+    },
+    "mmq_j32": {
+      "count": 100,
+      "spills": 0,
+      "max_vgpr": 163
+    }
+  }
+}

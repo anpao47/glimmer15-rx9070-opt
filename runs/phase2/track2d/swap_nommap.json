@@ -1,0 +1,58 @@
+{
+  "mode": "footprint",
+  "backend": "hip",
+  "config": {
+    "ctx": 131072,
+    "parallel": 2,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "batch": 2048,
+    "ub": 512,
+    "n_max": 15,
+    "draft": true,
+    "device": "ROCm0"
+  },
+  "preflight": {
+    "ts": 1797972515.18,
+    "runtime_status": "suspended",
+    "vram_total_mib": 16304.0,
+    "vram_used_mib": 57.14,
+    "vram_free_mib": 16246.86,
+    "gtt_used_mib": 14.78,
+    "junction_c": null,
+    "power_w": null,
+    "ram_avail_mib": 27839.95,
+    "swap_used_mib": 430.16,
+    "proc_rss_mib": null
+  },
+  "error": "RuntimeError: llama-server exited early with rc=1",
+  "telemetry": {
+    "n_samples": 2,
+    "abort_reason": null,
+    "vram_used_max_mib": 57.14,
+    "vram_free_min_mib": 16246.86,
+    "gtt_used_max_mib": 14.78,
+    "ram_avail_min_mib": 27829.64,
+    "swap_used_min_mib": 430.16,
+    "swap_used_max_mib": 430.16,
+    "swap_delta_mib": 0.0,
+    "proc_rss_max_mib": 1.59,
+    "junction_max_c": 49.0,
+    "power_mean_w": 37.0,
+    "power_max_w": 37.0,
+    "last_runtime_status": "active"
+  },
+  "post_idle": {
+    "ts": 1797972515.686,
+    "runtime_status": "active",
+    "vram_total_mib": 16304.0,
+    "vram_used_mib": 57.14,
+    "vram_free_mib": 16246.86,
+    "gtt_used_mib": 14.78,
+    "junction_c": 49.0,
+    "power_w": 38.0,
+    "ram_avail_mib": 27829.64,
+    "swap_used_mib": 430.16,
+    "proc_rss_mib": null
+  }
+}

@@ -1,0 +1,279 @@
+From ad16259f22b2c59cc2d3c4cca5851ce73047e1da Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 14:36:25 -0500
+Subject: [PATCH 17/20] ggml-hip: fuse dense ffn_up+ffn_gate+SwiGLU in RDNA4
+ mul_mat_q_few_wmma (28 Glimmer pairs)
+
+---
+ ggml/src/ggml-cuda/fusion.cu   |  33 ++++--
+ ggml/src/ggml-cuda/mmq-few.cu  | 182 ++++++++++++++++++++++++++++++++-
+ ggml/src/ggml-cuda/mmq-few.cuh |   4 +
+ 3 files changed, 210 insertions(+), 9 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index dd037b2..c4ba6ca 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -1115,15 +1115,25 @@ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
+ 
+     if ((is_equal(mul_mat_id_glu_ops, ops) || is_equal(mul_mat_glu_ops, ops)) &&
+         ggml_can_fuse_subgraph(cgraph, node_idx, ops, { node_idx + 2 })) {
+-        const ggml_tensor * ffn_gate = cgraph->nodes[node_idx];
+-        const ggml_tensor * ffn_up   = cgraph->nodes[node_idx + 1];
+         const ggml_tensor * glu      = cgraph->nodes[node_idx + 2];
+-
+-        if (ggml_cuda_should_fuse_mul_mat(ffn_up, ffn_gate, glu)) {
+-            // mmvq quantizes src1 into a pool buffer before the matmul writes, so the output may overlap src1
+-            const bool src1_quantized = !ggml_cuda_should_fuse_mul_mat_vec_f(ffn_up, ffn_gate) && ggml_cuda_should_fuse_mul_mat_vec_q(ffn_up);
+-            int out_nodes[] = { node_idx + 2 };
+-            return ggml_cuda_check_fusion_memory_ranges(cgraph, node_idx, (int)ops.size(), out_nodes, 1, src1_quantized ? ffn_up->src[1] : nullptr);
++        const ggml_tensor * ffn_gate = glu->src[0];
++        const ggml_tensor * ffn_up   = glu->src[1];
++        const bool pair_ok = (ffn_gate == cgraph->nodes[node_idx] && ffn_up == cgraph->nodes[node_idx + 1]) ||
++                             (ffn_gate == cgraph->nodes[node_idx + 1] && ffn_up == cgraph->nodes[node_idx]);
++        if (pair_ok) {
++            const int cc_dev = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
++            if (ggml_cuda_should_fuse_mul_mat(ffn_up, ffn_gate, glu)) {
++                // mmvq / mmq_few quantize src1 before writing dst, so dst may overlap src1
++                const bool use_wmma_glu = ggml_cuda_should_fuse_mmq_few_wmma_swiglu(ffn_up, ffn_gate, glu, cc_dev);
++                const bool src1_quantized = use_wmma_glu ||
++                    (!ggml_cuda_should_fuse_mul_mat_vec_f(ffn_up, ffn_gate) && ggml_cuda_should_fuse_mul_mat_vec_q(ffn_up));
++                int out_nodes[] = { node_idx + 2 };
++                return ggml_cuda_check_fusion_memory_ranges(cgraph, node_idx, (int)ops.size(), out_nodes, 1, src1_quantized ? ffn_up->src[1] : nullptr);
++            }
++            if (ggml_cuda_should_fuse_mmq_few_wmma_swiglu(ffn_up, ffn_gate, glu, cc_dev)) {
++                int out_nodes[] = { node_idx + 2 };
++                return ggml_cuda_check_fusion_memory_ranges(cgraph, node_idx, (int)ops.size(), out_nodes, 1, ffn_up->src[1]);
++            }
+         }
+     }
+ 
+@@ -2539,6 +2549,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+                 break;
+             }
+ 
++            if (ggml_cuda_should_fuse_mmq_few_wmma_swiglu(up, gate, glu, ggml_cuda_info().devices[cuda_ctx->device].cc)) {
++                ggml_cuda_mul_mat_q_few_wmma_swiglu(*cuda_ctx, up, gate, glu);
++                fused_mul_mat_vec = true;
++                fused_node_count  = 3;
++                break;
++            }
++
+             if (ggml_cuda_should_fuse_mul_mat_q(up, gate, glu)) {
+                 ggml_cuda_mm_fusion_args_host fusion_data{};
+                 fusion_data.gate       = gate->src[0];
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 155ed40..75faa44 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -1549,7 +1549,7 @@ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_q2_K(const char * x,
+         ones[i] = 0x01010101;
+     }
+ 
+-#pragma unroll
++#pragma unroll 1
+     for (int n = 0; n < 2; ++n) {
+         int qs_lo[MMQ_FEW_WMMA_NE];
+         int qs_hi[MMQ_FEW_WMMA_NE];
+@@ -2512,6 +2512,186 @@ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor
+     }
+ }
+ 
++
++// -----------------------------------------------------------------------------
++// Fused dense ffn_up + ffn_gate + SwiGLU for RDNA 3/4 WMMA (ncols in [9, 16]).
++// Supports mixed quant pairs (up, gate) sharing the exact same D4 src1_q8_1 layout.
++// -----------------------------------------------------------------------------
++#define MMQ_FEW_WMMA_SWIGLU_PAIRS(X)     X(IQ2_S,   IQ1_S)       X(IQ2_S,   IQ2_S)       X(IQ2_S,   IQ2_XS)      X(IQ2_S,   IQ2_XXS)     X(IQ2_S,   IQ3_S)       X(IQ2_S,   IQ3_XXS)     X(IQ2_S,   Q2_K)        X(IQ2_S,   Q3_K)        X(IQ2_XS,  IQ1_S)       X(IQ3_S,   IQ2_S)       X(IQ3_S,   IQ2_XS)      X(IQ3_S,   IQ3_S)       X(IQ3_S,   IQ3_XXS)     X(IQ3_S,   Q2_K)        X(IQ3_S,   Q3_K)        X(IQ3_XXS, IQ1_S)       X(IQ3_XXS, IQ2_S)       X(IQ3_XXS, IQ2_XS)      X(IQ3_XXS, IQ2_XXS)     X(IQ3_XXS, IQ3_S)       X(IQ3_XXS, IQ3_XXS)     X(Q2_0,    IQ2_S)       X(Q2_0,    IQ2_XXS)     X(Q2_0,    IQ3_S)       X(Q2_K,    IQ2_S)       X(Q2_K,    IQ2_XS)      X(Q2_K,    Q2_K)        X(Q3_K,    IQ1_M)
++
++template <ggml_type type_up, ggml_type type_gate>
++__launch_bounds__(MMQ_FEW_NWARPS*WARP_SIZE, 1)
++static __global__ void mul_mat_q_few_wmma_swiglu(
++        const char * x_up, const char * x_gate, const int4 * y_ptr, float * dst,
++        const int nunits, const int nrows_x, const int ncols_dst,
++        const int64_t stride_row_up, const int64_t stride_row_gate, const int stride_col_dst,
++        const int channel_ratio, const int64_t stride_channel_up, const int64_t stride_channel_gate, const int stride_channel_dst,
++        const int sample_ratio,  const int64_t stride_sample_up,  const int64_t stride_sample_gate,  const int stride_sample_dst) {
++#if defined(AMD_WMMA_AVAILABLE)
++    constexpr int nwarps         = MMQ_FEW_NWARPS;
++    constexpr int warp_size      = WARP_SIZE;
++    constexpr int unit_size_up   = mmq_few_wmma_unit_size(type_up);
++    constexpr int unit_size_gate = mmq_few_wmma_unit_size(type_gate);
++    static_assert(mmq_few_ds_layout(type_up) == MMQ_Q8_1_DS_LAYOUT_D4 && mmq_few_ds_layout(type_gate) == MMQ_Q8_1_DS_LAYOUT_D4,
++        "fused WMMA SwiGLU requires D4 src1 layout");
++
++    extern __shared__ float buf_sum_mmq_few_wmma_swiglu[];
++
++    const int row0        = blockIdx.x*MMQ_FEW_NROWS;
++    const int channel_dst = blockIdx.y;
++    const int sample_dst  = blockIdx.z;
++    const int nchannels   = gridDim.y;
++
++    const int64_t ch_x = channel_dst / channel_ratio;
++    const int64_t sp_x = sample_dst  / sample_ratio;
++    x_up   += sp_x*stride_sample_up   + ch_x*stride_channel_up;
++    x_gate += sp_x*stride_sample_gate + ch_x*stride_channel_gate;
++    dst    += int64_t(sample_dst)*stride_sample_dst + int64_t(channel_dst)*stride_channel_dst;
++    const int4 * GGML_CUDA_RESTRICT y = y_ptr + (int64_t(sample_dst)*nchannels + channel_dst)*nunits*MMQ_FEW_WMMA_Q8_1_INT4;
++
++    const int row = min(row0 + int(threadIdx.x) % 16, nrows_x - 1);
++    const char * xr_up   = x_up   + int64_t(row)*stride_row_up;
++    const char * xr_gate = x_gate + int64_t(row)*stride_row_gate;
++
++    float sum_up[8]   = {0.0f};
++    float sum_gate[8] = {0.0f};
++    for (int iu = threadIdx.y; iu < nunits; iu += nwarps) {
++        mmq_few_wmma_vec_dot<type_up,   false>(xr_up   + int64_t(iu)*unit_size_up,   y + int64_t(iu)*MMQ_FEW_WMMA_Q8_1_INT4, sum_up);
++    }
++    for (int iu = threadIdx.y; iu < nunits; iu += nwarps) {
++        mmq_few_wmma_vec_dot<type_gate, false>(xr_gate + int64_t(iu)*unit_size_gate, y + int64_t(iu)*MMQ_FEW_WMMA_Q8_1_INT4, sum_gate);
++    }
++
++    float * buf_up   = buf_sum_mmq_few_wmma_swiglu;
++    float * buf_gate = buf_sum_mmq_few_wmma_swiglu + (nwarps - 1)*8*warp_size;
++    if (threadIdx.y > 0) {
++#pragma unroll
++        for (int v = 0; v < 8; ++v) {
++            const int idx = ((threadIdx.y - 1)*8 + v)*warp_size + threadIdx.x;
++            buf_up[idx]   = sum_up[v];
++            buf_gate[idx] = sum_gate[v];
++        }
++    }
++    __syncthreads();
++    if (threadIdx.y > 0) {
++        return;
++    }
++#pragma unroll
++    for (int w = 0; w < nwarps - 1; ++w) {
++#pragma unroll
++        for (int v = 0; v < 8; ++v) {
++            const int idx = (w*8 + v)*warp_size + threadIdx.x;
++            sum_up[v]   += buf_up[idx];
++            sum_gate[v] += buf_gate[idx];
++        }
++    }
++
++    const int i = row0 + mmq_few_tile_c::get_j(0);
++#pragma unroll
++    for (int v = 0; v < mmq_few_wmma_nv<false>(); ++v) {
++        const int j = mmq_few_tile_c::get_i(v);
++        if (i < nrows_x && j < ncols_dst) {
++            const float g = sum_gate[v];
++            const float silu_g = g / (1.0f + expf(-g));
++            dst[int64_t(j)*stride_col_dst + i] = silu_g * sum_up[v];
++        }
++    }
++#else
++    GGML_UNUSED_VARS(x_up, x_gate, y_ptr, dst, nunits, nrows_x, ncols_dst,
++        stride_row_up, stride_row_gate, stride_col_dst,
++        channel_ratio, stride_channel_up, stride_channel_gate, stride_channel_dst,
++        sample_ratio, stride_sample_up, stride_sample_gate, stride_sample_dst);
++    NO_DEVICE_CODE;
++#endif
++}
++
++template <ggml_type type_up, ggml_type type_gate>
++static void launch_mul_mat_q_few_wmma_swiglu(
++        const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu,
++        const int4 * src1_q, cudaStream_t stream) {
++    const ggml_tensor * x_up   = up->src[0];
++    const ggml_tensor * x_gate = gate->src[0];
++    const ggml_tensor * src1   = up->src[1];
++    const int nunits = int(x_up->ne[0] / QK_K);
++    const dim3 block_nums((x_up->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS, src1->ne[2], src1->ne[3]);
++    const dim3 block_dims(WARP_SIZE, MMQ_FEW_NWARPS, 1);
++    const ggml_cuda_kernel_launch_params params(block_nums, block_dims, 2*MMQ_FEW_WMMA_NBYTES_SHARED, stream);
++    ggml_cuda_kernel_launch(mul_mat_q_few_wmma_swiglu<type_up, type_gate>, params,
++        (const char *) x_up->data, (const char *) x_gate->data, src1_q, (float *) glu->data,
++        nunits, (int) x_up->ne[1], (int) glu->ne[1],
++        (int64_t) x_up->nb[1], (int64_t) x_gate->nb[1], (int) (glu->nb[1]/sizeof(float)),
++        (int) (src1->ne[2]/x_up->ne[2]), (int64_t) x_up->nb[2], (int64_t) x_gate->nb[2], (int) (glu->nb[2]/sizeof(float)),
++        (int) (src1->ne[3]/x_up->ne[3]), (int64_t) x_up->nb[3], (int64_t) x_gate->nb[3], (int) (glu->nb[3]/sizeof(float)));
++}
++
++bool ggml_cuda_mmq_few_wmma_swiglu_supported(ggml_type type_up, ggml_type type_gate) {
++#define CASE_SUP(U, G) if (type_up == GGML_TYPE_##U && type_gate == GGML_TYPE_##G) return true;
++    MMQ_FEW_WMMA_SWIGLU_PAIRS(CASE_SUP)
++#undef CASE_SUP
++    return false;
++}
++
++bool ggml_cuda_should_fuse_mmq_few_wmma_swiglu(const ggml_tensor * up, const ggml_tensor * gate, const ggml_tensor * glu, int cc) {
++    static const bool disabled = getenv("GGML_CUDA_DISABLE_MMQ_FEW_SWIGLU") != nullptr;
++    if (disabled || !mmq_few_use_wmma(cc)) {
++        return false;
++    }
++    if (up->op != GGML_OP_MUL_MAT || gate->op != GGML_OP_MUL_MAT || glu->op != GGML_OP_GLU) {
++        return false;
++    }
++    if (ggml_get_glu_op(glu) != GGML_GLU_OP_SWIGLU || ggml_get_op_params_i32(glu, 1) != 0) {
++        return false;
++    }
++    const ggml_tensor * x_up   = up->src[0];
++    const ggml_tensor * x_gate = gate->src[0];
++    const ggml_tensor * src1   = up->src[1];
++    if (src1 != gate->src[1] || !ggml_are_same_shape(x_up, x_gate)) {
++        return false;
++    }
++    if (x_up->ne[2] != x_gate->ne[2] || x_up->ne[3] != x_gate->ne[3] ||
++        x_up->nb[0] != ggml_type_size(x_up->type) || x_gate->nb[0] != ggml_type_size(x_gate->type) ||
++        src1->nb[0] != ggml_type_size(src1->type)) {
++        return false;
++    }
++    if (glu->type != GGML_TYPE_F32 || !ggml_is_contiguous(glu) ||
++        (src1->type != GGML_TYPE_F32 && src1->type != GGML_TYPE_BF16)) {
++        return false;
++    }
++    if (ggml_get_op_params_i32(up, 1) != GGML_HINT_NONE || ggml_get_op_params_i32(gate, 1) != GGML_HINT_NONE) {
++        return false;
++    }
++    if (ggml_get_src_scale(up, 0) || ggml_get_src_scale(gate, 0)) {
++        return false;
++    }
++    if (!ggml_cuda_mmq_few_wmma_swiglu_supported(x_up->type, x_gate->type)) {
++        return false;
++    }
++    if (src1->ne[1] <= MMQ_FEW_WMMA_NCOLS/2 || src1->ne[1] > MMQ_FEW_WMMA_NCOLS) {
++        return false;
++    }
++    if (x_up->ne[0] < 8*QK_K || x_up->ne[0] % QK_K != 0 || src1->ne[2]*src1->ne[3] > 65535) {
++        return false;
++    }
++    const int aln_up   = mmq_few_wmma_unaligned(x_up->type)   ? 2 : 16;
++    const int aln_gate = mmq_few_wmma_unaligned(x_gate->type) ? 2 : 16;
++    return ggml_cuda_is_aligned(x_up, aln_up) && ggml_cuda_is_aligned(x_gate, aln_gate) && ggml_cuda_is_aligned(src1, 16);
++}
++
++void ggml_cuda_mul_mat_q_few_wmma_swiglu(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu) {
++    const ggml_tensor * x_up   = up->src[0];
++    const ggml_tensor * x_gate = gate->src[0];
++    const ggml_tensor * src1   = up->src[1];
++    cudaStream_t stream = ctx.stream();
++    const int nunits = int(x_up->ne[0] / QK_K);
++    ggml_cuda_pool_alloc<int4> src1_q_tmp(ctx.pool());
++    const int4 * src1_q = mmq_few_wmma_get_src1_q(ctx, src1, MMQ_Q8_1_DS_LAYOUT_D4, nunits, src1_q_tmp, stream);
++
++#define CASE_LAUNCH(U, G)     if (x_up->type == GGML_TYPE_##U && x_gate->type == GGML_TYPE_##G) {         launch_mul_mat_q_few_wmma_swiglu<GGML_TYPE_##U, GGML_TYPE_##G>(up, gate, glu, src1_q, stream);         return;     }
++    MMQ_FEW_WMMA_SWIGLU_PAIRS(CASE_LAUNCH)
++#undef CASE_LAUNCH
++    GGML_ABORT("unsupported (up, gate) pair for fused mul_mat_q_few_wmma_swiglu");
++}
++
+ // Min. number of src1 columns (MUL_MAT_ID: tokens) for the few-row MMQ, 0 if it is not used for this type, GPU and row length.
+ // fp4: NVFP4 with 4-bit src1 (only when requested, see mmq_few_use_fp4).
+ static int ggml_cuda_mmq_few_min_ncols(const ggml_type type, const int cc, const int64_t ne00, const bool has_ids, const bool fp4) {
+diff --git a/ggml/src/ggml-cuda/mmq-few.cuh b/ggml/src/ggml-cuda/mmq-few.cuh
+index c8c9a9a..987ed0b 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cuh
++++ b/ggml/src/ggml-cuda/mmq-few.cuh
+@@ -10,3 +10,7 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+ // fusion: only the scalar weight scale of an NVFP4 or F8_E4M3 src0 (x_scale) and the requested src1 precision of the MUL_MAT, applied in the write-back.
+ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+         const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
++
++bool ggml_cuda_mmq_few_wmma_swiglu_supported(ggml_type type_up, ggml_type type_gate);
++bool ggml_cuda_should_fuse_mmq_few_wmma_swiglu(const ggml_tensor * up, const ggml_tensor * gate, const ggml_tensor * glu, int cc);
++void ggml_cuda_mul_mat_q_few_wmma_swiglu(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu);
+-- 
+2.53.0
+

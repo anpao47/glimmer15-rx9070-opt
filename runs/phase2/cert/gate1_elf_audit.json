@@ -1,0 +1,65 @@
+{
+  "pass": true,
+  "embedded_elfs": 164,
+  "total_kernels": 7234,
+  "audited_new_or_modified_kernels": 444,
+  "max_vgpr": 256,
+  "real_spills": 0,
+  "private_nonzero": 0,
+  "categories": {
+    "wmma_single": {
+      "count": 32,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 165
+    },
+    "wmma_swiglu": {
+      "count": 29,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 256
+    },
+    "mmvq_mixed_swiglu": {
+      "count": 108,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 142
+    },
+    "mmvq_pair": {
+      "count": 4,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 57
+    },
+    "mmq_j16": {
+      "count": 100,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 191
+    },
+    "mmq_j32": {
+      "count": 100,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 163
+    },
+    "top_k": {
+      "count": 7,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 61
+    },
+    "set_rows": {
+      "count": 42,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 92
+    },
+    "fwht": {
+      "count": 22,
+      "vgpr_spills": 0,
+      "private_nonzero": 0,
+      "max_vgpr": 70
+    }
+  }
+}

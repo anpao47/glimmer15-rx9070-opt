@@ -1,0 +1,39 @@
+{
+  "ops": {
+    "MUL_MAT": {
+      "pass": true,
+      "summary": "3174/3174",
+      "rc": 0
+    },
+    "MUL_MAT_ID": {
+      "pass": true,
+      "summary": "1761/1761",
+      "rc": 0
+    },
+    "TOP_K": {
+      "pass": true,
+      "summary": "534/534",
+      "rc": 0
+    },
+    "SET_ROWS": {
+      "pass": true,
+      "summary": "212/212",
+      "rc": 0
+    },
+    "RMS_NORM": {
+      "pass": true,
+      "summary": "121/121",
+      "rc": 0
+    },
+    "SWIGLU": {
+      "pass": true,
+      "summary": "36/36",
+      "rc": 0
+    }
+  },
+  "test-chat": {
+    "pass": true,
+    "rc": 0
+  },
+  "pass": true
+}

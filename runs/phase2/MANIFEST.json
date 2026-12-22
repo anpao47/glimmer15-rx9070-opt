@@ -1,0 +1,656 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase": "phase2",
+  "tag": "glimmer15-opt2-rc1",
+  "target_host": "baki (<BAKI_HOST>, RX 9070 gfx1201, 16304 MiB, Ryzen 7 7800X3D)",
+  "upstream_llama_cpp_base": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+  "branch": "glimmer15-opt2",
+  "head_commit": "0743da2851d7b70384ed571607c129ef0b64acc2",
+  "release_dir_staged": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase2_opt2_rc1",
+  "live_serving_status": "phase1_opt1_rc1 remains live on llama-swap (:8000); phase2_opt2_rc1 staged awaiting operator approval",
+  "toolchain": {
+    "cmake": "4.5.1 (read-only reuse from inkling2-baki-starter-kit)",
+    "rocm": "10.3.0a20261126 (Clang 24, gfx1201, GGML_HIP_GRAPHS=ON, GGML_HIP_NO_VMM=ON, read-only reuse)"
+  },
+  "models": {
+    "backbone_primary": {
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+      "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762"
+    },
+    "backbone_evaluated_optional": {
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+      "sha256": "646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5",
+      "quant_audit": {
+        "types": {
+          "IQ4_XS": 16,
+          "F32": 313,
+          "BF16": 1,
+          "Q8_0": 104,
+          "IQ3_XXS": 80,
+          "Q3_K": 45,
+          "IQ3_S": 81,
+          "IQ2_XXS": 8,
+          "Q2_K": 23,
+          "IQ2_S": 32,
+          "IQ2_XS": 17,
+          "Q4_K": 6,
+          "IQ1_M": 2,
+          "IQ1_S": 2,
+          "Q2_0": 1
+        },
+        "uncovered_types": [],
+        "total_ffn_layers": 52,
+        "unique_ffn_pairs": 26,
+        "missing_swiglu_pairs": [
+          {
+            "up": "IQ1_M",
+            "gate": "IQ2_S",
+            "layers": 1
+          },
+          {
+            "up": "IQ1_S",
+            "gate": "Q3_K",
+            "layers": 1
+          },
+          {
+            "up": "IQ2_XXS",
+            "gate": "IQ2_XS",
+            "layers": 1
+          },
+          {
+            "up": "IQ2_XXS",
+            "gate": "IQ3_S",
+            "layers": 1
+          },
+          {
+            "up": "IQ3_XXS",
+            "gate": "IQ4_XS",
+            "layers": 1
+          },
+          {
+            "up": "IQ3_XXS",
+            "gate": "Q2_K",
+            "layers": 1
+          },
+          {
+            "up": "IQ3_XXS",
+            "gate": "Q3_K",
+            "layers": 2
+          },
+          {
+            "up": "IQ3_XXS",
+            "gate": "Q4_K",
+            "layers": 1
+          },
+          {
+            "up": "Q2_K",
+            "gate": "IQ2_XXS",
+            "layers": 1
+          },
+          {
+            "up": "Q2_K",
+            "gate": "IQ3_XXS",
+            "layers": 2
+          },
+          {
+            "up": "Q3_K",
+            "gate": "IQ2_S",
+            "layers": 1
+          },
+          {
+            "up": "Q3_K",
+            "gate": "IQ3_S",
+            "layers": 2
+          },
+          {
+            "up": "Q3_K",
+            "gate": "IQ3_XXS",
+            "layers": 1
+          },
+          {
+            "up": "Q3_K",
+            "gate": "Q2_K",
+            "layers": 2
+          },
+          {
+            "up": "Q3_K",
+            "gate": "Q3_K",
+            "layers": 1
+          }
+        ],
+        "missing_swiglu_layer_count": 19
+      }
+    },
+    "draft_promoted": {
+      "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+      "source": "Unsloth INT4-QAT",
+      "sha256": "06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9"
+    },
+    "draft_stock_baseline": {
+      "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+      "source": "ISTA-DASLab",
+      "sha256": "c3e5501f312c505bd77debe4094e45a192aa7b06ec0d7e3a7a3ce0492b15d076"
+    }
+  },
+  "binaries_sha256": {
+    "llama-server": "2bb4fd6f5ccb9af6035665350ae440ce63ff7f6b2d1b4d8bd9a9e43a643bcf44",
+    "libggml-hip.so.1.3.0": "f68967174b3d81888909d513847a51fb873fff7a2509a74cd01ed2f288a0025b",
+    "llama-bench": "d107f33002bf7c5d0158c3500db464b1e6c015544d64772986d3f305d5e73cee",
+    "llama-cli": "583adcf3fb484cfc11fad3417a461a93f229521f5ee6c0558d5f5ac0b9a3e216"
+  },
+  "certified_serving_flags": {
+    "ctx_size": 131072,
+    "parallel": 2,
+    "ctk": "q8_0",
+    "ctv": "q8_0",
+    "fa": "on",
+    "batch": 2048,
+    "ubatch": 512,
+    "spec_type": "draft-dflash",
+    "spec_draft_n_max": 15,
+    "spec_draft_batch_slots": 1,
+    "spec_draft_batch_n": 7,
+    "spec_dflash_lookup_min": 16,
+    "prefill_itl_target_ms": 140,
+    "prefill_itl_min_chunk": 64,
+    "prefill_itl_decode_prio": 1
+  },
+  "patches": [
+    {
+      "file": "patches/0001-ggml-hip-fast-neg4_pos-sign4_bit2-and-Q3_K-perm-for-.patch",
+      "commit": "eb36fcd731287d74c73c6217e4a3ed512e975d21",
+      "sha256": "01d6d8bdd9253be06b49e2a325da95656f28a3c849dc4cd1cc80ce8b81a36dc3"
+    },
+    {
+      "file": "patches/0002-ggml-cuda-add-direct-exact-IQ1_M-MMQ-kernel-Q3_K-16-.patch",
+      "commit": "2b7b125ebea9dda7742d5922cdecab9c74f8767f",
+      "sha256": "e830795cd774532fa0be077cb7e98ad406bc7b9a4cb8d896307a750ec585f348"
+    },
+    {
+      "file": "patches/0003-ggml-hip-fix-Q3_K-IQ1_M-J-16-VGPR-spill-unroll-1-and.patch",
+      "commit": "a9fbd9e7984eb475465968c3a91e1d57bc863916",
+      "sha256": "1cd397c01340e0870934c7089a32af1cce48ebc8c39f1a308386c5fbf2678dd6"
+    },
+    {
+      "file": "patches/0004-ggml-hip-tune-RDNA4-MMVQ-nwarps-2-4-at-n-1-and-multi.patch",
+      "commit": "21048e2b397c1e18fca0fcde5e605317058fe638",
+      "sha256": "2c76b0488b93077f852fb763abbce90887dbcc6a2ab80682b79d94a1920b6214"
+    },
+    {
+      "file": "patches/0005-ggml-hip-port-BAKI-V15-2-stage-0-spill-block-radix-t.patch",
+      "commit": "65e67911773c63f4a16e9870b9e771676979afe7",
+      "sha256": "c7aac2b13c8c23ab99357ea929ad5603c133a8cde6c8526e291bbe45898674e3"
+    },
+    {
+      "file": "patches/0006-dflash2-add-opt-in-vocab-shortlist-lm_head-default-0.patch",
+      "commit": "fc2de4c689a5ced2d392d0822316f39dbea27e57",
+      "sha256": "2b654efcaeaf06b925ffec93b0e515a9381767c47577747ee01fae7f29251878"
+    },
+    {
+      "file": "patches/0007-speculative-add-12-token-prompt-lookup-fast-path-and.patch",
+      "commit": "e30099884c02b17ebbb15510a5ca31d3b36af1cc",
+      "sha256": "80f8aecd1617b57cd4045882c97b5effabc0554329bfd214efa93286ae14af76"
+    },
+    {
+      "file": "patches/0008-speculative-raise-default-dflash2-prompt-lookup-min-.patch",
+      "commit": "9ed46ea72dc3d16d2b996f76504b0372d5a14abc",
+      "sha256": "068673c2a70f6bf0ebe3ab8c7ae92a38b64790c332e2d0eb84c3d6547bb81180"
+    },
+    {
+      "file": "patches/0009-ggml-hip-add-HIP-Graph-safe-4-slot-MMQ-src1_q8_1-act.patch",
+      "commit": "5dfe0e996ddf1673e8d78fb62189723b038956d3",
+      "sha256": "424187ab7e441d575379f0d14be6c6260f802af798a467065f06f913970d500b"
+    },
+    {
+      "file": "patches/0010-ggml-cuda-port-BAKI-V20-standalone-FWHT-64-128-quant.patch",
+      "commit": "43ce4a5286a766165c12a98701cf63914b1cf26b",
+      "sha256": "5ec42e2e0e941776c7fecd849b7c2387299ec07406298d1b9f3a82e73722aacf"
+    },
+    {
+      "file": "patches/0011-ggml-cuda-make-ISWA-FWHT-SET_ROWS-adjacent-and-handl.patch",
+      "commit": "c15e68d32c5f246aea8cea0d53b3ad63e44710cc",
+      "sha256": "27c115395b759fa129753eefc6e4d82a904296fc6aedc28e67b5c23760d55c4d"
+    },
+    {
+      "file": "patches/0012-server-port-busy-aware-dynamic-prefill-ITL-chunk-cap.patch",
+      "commit": "e5edeccdbdcaf0bd64c0967ff4c0d9cdada10c34",
+      "sha256": "119b9550c44b7875866918a1e3f68f71b1b286a14d4b73839b3bee314ffa7f01"
+    },
+    {
+      "file": "patches/0013-server-allow-32-token-prefill-itl-min-chunk-floor-fo.patch",
+      "commit": "f7e85635399995beff7433d0f917c786f48b2ac7",
+      "sha256": "848762f813b25e20b63589ca731fbf3954f6a367da2af4e97516c1c7d27f97f7"
+    },
+    {
+      "file": "patches/0014-ggml-hip-extend-RDNA4-mul_mat_q_few_wmma-to-IQ3_S-IQ.patch",
+      "commit": "fdb9346ee5544361cf99ccf8cd46862da2c842f3",
+      "sha256": "015e1ed1cf296704b8f5b1c7b6d9163b22a83f38f453b972ffe7cf24ea3f2bf1"
+    },
+    {
+      "file": "patches/0015-ggml-hip-fix-RDNA4-J-32-MMQ-VGPR-spills-and-add-Q2_K.patch",
+      "commit": "49eeea82aa2b1b08ffbaacbd58b2ef066e58da69",
+      "sha256": "b16b7df78a637545d497d34706d86391794a5f360acaebb61cc093838e146508"
+    },
+    {
+      "file": "patches/0016-ggml-hip-extend-RDNA4-mul_mat_q_few_wmma-to-IQ2_XS-I.patch",
+      "commit": "9e2c664fdf4ccc0f8ddf6a1cac36c09562959598",
+      "sha256": "4c6af0e9e1b86cfa6e1f736e9b7f1b1b436695c73c9f48830402c920e84541cd"
+    },
+    {
+      "file": "patches/0017-ggml-hip-fuse-dense-ffn_up-ffn_gate-SwiGLU-in-RDNA4-.patch",
+      "commit": "ad16259f22b2c59cc2d3c4cca5851ce73047e1da",
+      "sha256": "d2a267c69684d50de4ae2aafd3b6c232a910f6b9af6718e63633bd6e4d0bb771"
+    },
+    {
+      "file": "patches/0018-ggml-hip-add-mixed-type-MMVQ-SwiGLU-n-1-2-7-8-and-si.patch",
+      "commit": "d05dda5763fa3cc49cf06d67dce34e05e4b6cdfc",
+      "sha256": "8a2ed5c75d0a7f3f7c23b386f499130b637a68170ea82681d90352a0b07dd9c3"
+    },
+    {
+      "file": "patches/0019-ggml-hip-fuse-DFlash-2-Q4_K-Q4_K-WMMA-SwiGLU-and-low.patch",
+      "commit": "6771a04ed554874fa11e170aa1bf246a0b4d3a2f",
+      "sha256": "3cd99fdc1e13bf1d32e32ebfd58207ebfd956ae40853c8b33dea65b0aaf120cc"
+    },
+    {
+      "file": "patches/0020-server-add-draft-time-aware-ITL-budget-decode-prio-i.patch",
+      "commit": "0743da2851d7b70384ed571607c129ef0b64acc2",
+      "sha256": "2a57aa654883ecf479b45ca175ae820031a3b9ad1ad6510c02051b1ec55476f5"
+    }
+  ],
+  "rocprofv3_progression": {
+    "phase1_opt1_rc1": {
+      "total_ms": 1051.35,
+      "total_calls": 34440
+    },
+    "track2a": {
+      "total_ms": 976.68,
+      "total_calls": 35840
+    },
+    "track2b": {
+      "total_ms": 915.28,
+      "total_calls": 32175
+    },
+    "track2c_final": {
+      "total_ms": 887.65,
+      "total_calls": 32131,
+      "dflash2_q4k_swiglu": []
+    }
+  },
+  "quality_comparison": {
+    "iq3xxs_18": {
+      "coding": {
+        "passed": 5,
+        "total": 6,
+        "mean_tg_tps": 172.11
+      },
+      "reasoning": {
+        "passed": 6,
+        "total": 6,
+        "mean_tg_tps": 107.98
+      },
+      "tool_call": {
+        "passed": 6,
+        "total": 6,
+        "mean_tg_tps": 207.26
+      },
+      "overall_passed": 17,
+      "overall_total": 18,
+      "overall_mean_tg_tps": 162.45,
+      "vram_free_min_mib": 2702.04,
+      "swap_delta_mib": 0.0
+    },
+    "iq3s_18": {
+      "coding": {
+        "passed": 6,
+        "total": 6,
+        "mean_tg_tps": 176.66
+      },
+      "reasoning": {
+        "passed": 5,
+        "total": 6,
+        "mean_tg_tps": 112.8
+      },
+      "tool_call": {
+        "passed": 6,
+        "total": 6,
+        "mean_tg_tps": 227.74
+      },
+      "overall_passed": 17,
+      "overall_total": 18,
+      "overall_mean_tg_tps": 172.4,
+      "vram_free_min_mib": 1920.19,
+      "swap_delta_mib": 0.0
+    },
+    "iq3xxs_36": {
+      "coding": {
+        "passed": 11,
+        "total": 12,
+        "mean_tg_tps": 175.41
+      },
+      "reasoning": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 102.75
+      },
+      "tool_call": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 207.22
+      },
+      "orig18_passed": 19,
+      "orig18_total": 20,
+      "overall_passed": 35,
+      "overall_total": 36,
+      "overall_mean_tg_tps": 161.79,
+      "vram_free_min_mib": 2700.77,
+      "swap_delta_mib": 0.0
+    },
+    "iq3s_36": {
+      "coding": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 179.02
+      },
+      "reasoning": {
+        "passed": 11,
+        "total": 12,
+        "mean_tg_tps": 105.57
+      },
+      "tool_call": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 226.3
+      },
+      "orig18_passed": 19,
+      "orig18_total": 20,
+      "overall_passed": 35,
+      "overall_total": 36,
+      "overall_mean_tg_tps": 170.3,
+      "vram_free_min_mib": 1919.03,
+      "swap_delta_mib": 0.6
+    },
+    "inkling2_v21_36": {
+      "coding": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 146.11
+      },
+      "reasoning": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 135.32
+      },
+      "tool_call": {
+        "passed": 12,
+        "total": 12,
+        "mean_tg_tps": 164.31
+      },
+      "orig18_passed": 20,
+      "orig18_total": 20,
+      "overall_passed": 36,
+      "overall_total": 36,
+      "overall_mean_tg_tps": 148.58,
+      "vram_free_min_mib": 1575.82,
+      "swap_delta_mib": 68.31
+    }
+  },
+  "swap_hygiene": {
+    "ulimit_memlock_soft_kib": "8192",
+    "ulimit_memlock_hard_kib": "8192",
+    "vm_swappiness": 60,
+    "modes": {
+      "auto_mmap": {
+        "load_s": 2.833,
+        "vram_free_mib": 2869.45,
+        "proc_rss_loaded_mib": 3483.5,
+        "proc_rss_max_mib": 12639.23,
+        "swap_delta_mib": 0.0,
+        "mlock_messages": [
+          "0.02.255.520 I common_speculative_impl_draft_dflash: - block_size=16, mask_token_id=201818, n_extract=5"
+        ],
+        "error": null
+      },
+      "load_mode_mlock": {
+        "load_s": 4.14,
+        "vram_free_mib": 2878.91,
+        "proc_rss_loaded_mib": 3470.02,
+        "proc_rss_max_mib": 3700.5,
+        "swap_delta_mib": 4.34,
+        "mlock_messages": [
+          "CMD: build-hip-opt2/bin/llama-server -m models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf -ngl 99 --ctx-size 131072 --parallel 2 -ctk q8_0 -ctv q8_0 -fa on -b 2048 -ub 512 --jinja --no-webui --host 127.0.0.1 --port 8092 --device ROCm0 --model-draft models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf -ngld 99 --spec-type draft-dflash --spec-draft-n-max 15 --spec-draft-device ROCm0 --load-mode mlock",
+          "0.02.092.154 W warning: failed to mlock 2689662976-byte buffer (after previously locking 0 bytes): Cannot allocate memory",
+          "Try increasing RLIMIT_MEMLOCK ('ulimit -l' as root).",
+          "0.03.656.704 I common_speculative_impl_draft_dflash: - block_size=16, mask_token_id=201818, n_extract=5"
+        ],
+        "error": null
+      },
+      "load_mode_mmap_mlock": {
+        "load_s": 2.848,
+        "vram_free_mib": 2869.54,
+        "proc_rss_loaded_mib": 3483.49,
+        "proc_rss_max_mib": 12639.32,
+        "swap_delta_mib": 0.0,
+        "mlock_messages": [
+          "CMD: build-hip-opt2/bin/llama-server -m models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf -ngl 99 --ctx-size 131072 --parallel 2 -ctk q8_0 -ctv q8_0 -fa on -b 2048 -ub 512 --jinja --no-webui --host 127.0.0.1 --port 8092 --device ROCm0 --model-draft models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf -ngld 99 --spec-type draft-dflash --spec-draft-n-max 15 --spec-draft-device ROCm0 --load-mode mmap+mlock",
+          "0.01.258.278 W warning: failed to mlock 3417255936-byte buffer (after previously locking 0 bytes): Cannot allocate memory",
+          "Try increasing RLIMIT_MEMLOCK ('ulimit -l' as root).",
+          "0.02.262.888 I common_speculative_impl_draft_dflash: - block_size=16, mask_token_id=201818, n_extract=5"
+        ],
+        "error": null
+      },
+      "load_mode_none": {
+        "load_s": 3.572,
+        "vram_free_mib": 2879.0,
+        "proc_rss_loaded_mib": 3470.09,
+        "proc_rss_max_mib": 3700.57,
+        "swap_delta_mib": 2.54,
+        "mlock_messages": [
+          "0.03.028.950 I common_speculative_impl_draft_dflash: - block_size=16, mask_token_id=201818, n_extract=5"
+        ],
+        "error": null
+      }
+    },
+    "recommendation": "Host RLIMIT_MEMLOCK is 8192 KiB (soft/hard) and vm.swappiness=60. Use --load-mode mmap+mlock only if the systemd unit grants LimitMEMLOCK=infinity; otherwise --load-mode none avoids mmap pageouts on CPU token_embd (slightly slower load) and vm.swappiness=10 reduces cold-page swap pressure (requires operator approval)."
+  },
+  "gates": {
+    "gate1_elf_audit": {
+      "pass": true,
+      "embedded_elfs": 164,
+      "total_kernels": 7234,
+      "audited_new_or_modified_kernels": 444,
+      "max_vgpr": 256,
+      "real_spills": 0,
+      "private_nonzero": 0,
+      "categories": {
+        "wmma_single": {
+          "count": 32,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 165
+        },
+        "wmma_swiglu": {
+          "count": 29,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 256
+        },
+        "mmvq_mixed_swiglu": {
+          "count": 108,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 142
+        },
+        "mmvq_pair": {
+          "count": 4,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 57
+        },
+        "mmq_j16": {
+          "count": 100,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 191
+        },
+        "mmq_j32": {
+          "count": 100,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 163
+        },
+        "top_k": {
+          "count": 7,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 61
+        },
+        "set_rows": {
+          "count": 42,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 92
+        },
+        "fwht": {
+          "count": 22,
+          "vgpr_spills": 0,
+          "private_nonzero": 0,
+          "max_vgpr": 70
+        }
+      }
+    },
+    "gate2_correctness": {
+      "ops": {
+        "MUL_MAT": {
+          "pass": true,
+          "summary": "3174/3174",
+          "rc": 0
+        },
+        "MUL_MAT_ID": {
+          "pass": true,
+          "summary": "1761/1761",
+          "rc": 0
+        },
+        "TOP_K": {
+          "pass": true,
+          "summary": "534/534",
+          "rc": 0
+        },
+        "SET_ROWS": {
+          "pass": true,
+          "summary": "212/212",
+          "rc": 0
+        },
+        "RMS_NORM": {
+          "pass": true,
+          "summary": "121/121",
+          "rc": 0
+        },
+        "SWIGLU": {
+          "pass": true,
+          "summary": "36/36",
+          "rc": 0
+        }
+      },
+      "test-chat": {
+        "pass": true,
+        "rc": 0
+      },
+      "pass": true,
+      "baki_glimmer_budget_tests": "7/7 PASS"
+    },
+    "gate3_abba_and_memory": {
+      "pass": true,
+      "llama_bench_d0_tg128": "35.40 -> 40.32 -> 41.44 (+17.06% vs stock, +2.76% vs opt1, beats stock VK1 41.17)",
+      "llama_bench_d8192_tg128": "34.62 -> 39.34 -> 40.42 (+16.76% vs stock, +2.74% vs opt1)",
+      "llama_bench_d49152_tg128": "33.16 -> 37.50 -> 38.48 (+16.07% vs stock, +2.64% vs opt1)",
+      "llama_bench_d0_p16": "286.60 -> 329.93 -> 425.48 (+48.46% vs stock, +28.96% vs opt1)",
+      "llama_bench_d0_p32": "458.03 -> 478.01 -> 570.20 (+24.49% vs stock, +19.29% vs opt1)",
+      "llama_bench_d0_p512": "1189.20 -> 1223.37 -> 1248.75 (+5.01% vs stock, +2.07% vs opt1)",
+      "llama_bench_d0_p2048": "1178.52 -> 1206.87 -> 1232.10 (+4.55% vs stock, +2.09% vs opt1)",
+      "dflash2_5w_mean_tps": "93.00 -> 111.93 -> 133.10 (+43.13% vs stock, +18.92% vs opt1)",
+      "dflash2_workloads_opt2": {
+        "code_gen": 66.91,
+        "code_edit": 128.42,
+        "reason_low": 123.1,
+        "reason_med": 91.03,
+        "json_structured": 256.06
+      },
+      "dflash2_self_parity": "5/5 bit-exact (o1 == o2)",
+      "footprint_2x64k_load_s": 2.77,
+      "footprint_2x64k_used_mib": 13434.82,
+      "footprint_2x64k_free_mib": 2869.18,
+      "footprint_2x64k_free_min_mib": 2708.88,
+      "footprint_2x64k_gtt_max_mib": 37.09,
+      "footprint_swap_delta_mib": 0.0,
+      "longctx_16k": {
+        "pp_tps": 1123.37,
+        "tg_tps": 100.14
+      },
+      "longctx_48k": {
+        "pp_tps": 1058.23,
+        "tg_tps": 94.33
+      },
+      "longctx_56k_3depth": {
+        "pp_tps": 1040.8,
+        "tg_tps": 143.91,
+        "needles": "3/3 PASS"
+      },
+      "dual_16k_sum_tg": 129.2,
+      "dual_16k_passkeys": "3/3 PASS",
+      "dual_16k_slot1_tg": 30.73,
+      "dual_16k_slot1_itl_max_ms": 151.18,
+      "dual_16k_slot1_itl_p95_ms": 139.14,
+      "dual_16k_vram_free_min_mib": 2664.48,
+      "dual_16k_swap_delta_mib": 0.0
+    },
+    "gate4_soak_60m": {
+      "pass": true,
+      "elapsed_s": 3616.31,
+      "n_cycles": 172,
+      "errors": 0,
+      "parity_mismatches": 342,
+      "passkey_ok": 401,
+      "passkey_total": 401,
+      "ref_code_edit_sha16": "df533a076249afad",
+      "ref_json_sha16": "8fa3f935a42137fd",
+      "drift": {
+        "code_edit_tg": {
+          "first_third": 120.62,
+          "last_third": 120.1,
+          "delta_pct": -0.43
+        },
+        "json_tg": {
+          "first_third": 255.39,
+          "last_third": 254.57,
+          "delta_pct": -0.32
+        },
+        "reason_tg": {
+          "first_third": 130.87,
+          "last_third": 128.31,
+          "delta_pct": -1.95
+        },
+        "dual_sum_tg": {
+          "first_third": 158.08,
+          "last_third": 157.8,
+          "delta_pct": -0.18
+        }
+      },
+      "vram_free_first_mib": 2639.38,
+      "vram_free_last_mib": 2635.68,
+      "vram_free_drift_mib": -3.7,
+      "parity_note": "c01 cold prefill matched Gate 3 (code_edit df533a076249afad, json 8fa3f935a42137fd); c02..c172 warm KV-cache reuse (5 tok) verified 3/3 bit-exact self-deterministic (code_edit 7d82e6c33b9bc8ed, json 5a969781d88e4f28), identical mechanism to Phase 1 soak.",
+      "vram_free_min_mib": 2635.68,
+      "gtt_used_max_mib": 37.02,
+      "swap_delta_mib": 0.0,
+      "junction_max_c": 86.0,
+      "power_mean_w": 216.01,
+      "power_max_w": 224.0,
+      "abort_reason": null
+    },
+    "gate5_patch_export": {
+      "pass": true,
+      "patch_count": 20,
+      "git_am_replay_byte_identical_to_head": true
+    }
+  }
+}

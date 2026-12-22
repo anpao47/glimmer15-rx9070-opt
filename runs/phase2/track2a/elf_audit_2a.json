@@ -1,0 +1,296 @@
+{
+  "binary": "build-hip-opt2/bin/libggml-hip.so",
+  "embedded_elfs": 164,
+  "total_kernels": 10793,
+  "stubs_filtered": 2930,
+  "wmma_count": 20,
+  "wmma_spills": 0,
+  "wmma_kernels": [
+    {
+      "type": "IQ2_S",
+      "half": 0,
+      "vgpr": 119,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ2_S",
+      "half": 1,
+      "vgpr": 119,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ3_S",
+      "half": 0,
+      "vgpr": 142,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ3_S",
+      "half": 1,
+      "vgpr": 142,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ3_XXS",
+      "half": 0,
+      "vgpr": 114,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ3_XXS",
+      "half": 1,
+      "vgpr": 114,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ4_NL",
+      "half": 0,
+      "vgpr": 154,
+      "sgpr": 41,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ4_NL",
+      "half": 1,
+      "vgpr": 154,
+      "sgpr": 41,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ4_XS",
+      "half": 0,
+      "vgpr": 105,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "IQ4_XS",
+      "half": 1,
+      "vgpr": 105,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q2_K",
+      "half": 0,
+      "vgpr": 177,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q2_K",
+      "half": 1,
+      "vgpr": 177,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q3_K",
+      "half": 0,
+      "vgpr": 123,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q3_K",
+      "half": 1,
+      "vgpr": 123,
+      "sgpr": 38,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q4_K",
+      "half": 0,
+      "vgpr": 114,
+      "sgpr": 48,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q4_K",
+      "half": 1,
+      "vgpr": 114,
+      "sgpr": 48,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q5_K",
+      "half": 0,
+      "vgpr": 111,
+      "sgpr": 48,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q5_K",
+      "half": 1,
+      "vgpr": 111,
+      "sgpr": 48,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q6_K",
+      "half": 0,
+      "vgpr": 146,
+      "sgpr": 48,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    },
+    {
+      "type": "Q6_K",
+      "half": 1,
+      "vgpr": 146,
+      "sgpr": 48,
+      "priv": 0,
+      "vspill": 0,
+      "sspill": 0,
+      "lds": 0
+    }
+  ],
+  "target_mmq_j32_j128_count": 96,
+  "target_mmq_j32_j128_spills": [
+    {
+      "type": "Q5_K",
+      "J": 128,
+      "fb": 1,
+      "vgpr": 256,
+      "sgpr": 41,
+      "priv": 12,
+      "vspill": 2,
+      "sspill": 0
+    },
+    {
+      "type": "Q5_K",
+      "J": 128,
+      "fb": 1,
+      "vgpr": 256,
+      "sgpr": 41,
+      "priv": 12,
+      "vspill": 2,
+      "sspill": 0
+    },
+    {
+      "type": "Q5_K",
+      "J": 128,
+      "fb": 0,
+      "vgpr": 256,
+      "sgpr": 40,
+      "priv": 12,
+      "vspill": 2,
+      "sspill": 0
+    },
+    {
+      "type": "Q5_K",
+      "J": 128,
+      "fb": 0,
+      "vgpr": 256,
+      "sgpr": 40,
+      "priv": 12,
+      "vspill": 2,
+      "sspill": 0
+    }
+  ],
+  "remaining_mmq_spills_unique": [
+    [
+      "Q1_0",
+      128,
+      1,
+      256,
+      24,
+      5
+    ],
+    [
+      "Q4_1",
+      128,
+      1,
+      256,
+      16,
+      3
+    ],
+    [
+      "Q5_1",
+      128,
+      1,
+      256,
+      16,
+      3
+    ],
+    [
+      "Q5_K",
+      128,
+      0,
+      256,
+      12,
+      2
+    ],
+    [
+      "Q5_K",
+      128,
+      1,
+      256,
+      12,
+      2
+    ]
+  ],
+  "all_spills_count": 248
+}
