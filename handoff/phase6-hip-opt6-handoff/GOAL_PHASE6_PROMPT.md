@@ -1,0 +1,29 @@
+/goal Execute Phase 6 (`glimmer15-opt6`, Tracks 6A → 6B → 6C → 6D) of the Muse-Glimmer-1.5-30B-GSQ-RCO optimization campaign on BAKI's AMD Radeon RX 9070 (`ROCm0`, `gfx1201`, `16,304 MiB`), keeping **`GSQ-RCO IQ3_S` at `3×64K` unified (`-np 3 -c 196608 --kv-unified`, `q8_0/q8_0`)** as the primary target, following `handoff/phase6-hip-opt6-handoff/PHASE6_HANDOFF.md` and `handoff/phase6-hip-opt6-handoff/state_phase6.json`.
+
+**Baseline & Workspace**:
+- Repo root (`GYLF`): `/home/<user>/Projects/glimmer15-baki-opt` (`origin`: `https://github.com/anpao47/glimmer15-baki-opt.git`, `main`, Phase 5 tag `glimmer15-opt5-rc1` at `5eb7e66`).
+- Target host (`BAKI`): `ssh baki` (`<BAKI_HOST>`) — Ryzen 7 7800X3D, `30 GiB` usable DDR5, RX 9070 (`gfx1201`, `16,304 MiB`, `1.5T` disk free after cleanup). Host tuning: `vm.swappiness=10`, `fleet-inference.service` `LimitMEMLOCK=infinity` (`MLOCK_WARNINGS=0` live; note user-systemd PID reports `8 MiB` hard ceiling).
+- Isolated BAKI workspace: `/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt`.
+- Upstream `llama.cpp`: `.../glimmer15-baki-opt/llama.cpp` pinned at `471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5`, Phase 5 branch `glimmer15-opt5` HEAD `0162c99` (`patches/0001..0034`, tree `1c28423499e592c1773bbf81750b2f181f1230c6`). Create branch **`glimmer15-opt6`** off `0162c99` and build in **`build-hip-opt6/`** (`-DLLAMA_BUILD_TESTS=ON`).
+- Live serving (DO NOT TOUCH): `releases/phase5_opt5_rc1/` serving `GSQ-RCO IQ3_S` at `3×64K` unified (`-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0`, `--spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 --spec-dflash-tree-sampling 1`, `--spec-draft-batch-slots 1 --spec-draft-batch-n 7`, `mmap+mlock`, `140/64/decode-prio=1`, `--reasoning-budget 3072`). Rollbacks `phase4_opt4_rc1/`, `phase3_opt3_rc1/`, `phase2_opt2_rc1/`, `phase1_opt1_rc1/` strictly untouched.
+- Phase 5 baselines to beat (`GSQ-RCO IQ3_S`, `3×64K` unified + `ewma_cap=10.0` + `tree_sampling=1`):
+  - `A-B-B-A` 5-workload mean **`149.26 tok/s`** (`code_gen 111.69`, `code_edit 99.69`, `reason_low 146.03`, `reason_med 114.59`, `json_structured 274.32`), `5/5` self-det.
+  - `dual_16k`: `sum_tg = 111.10` (`s1_itl_max = 143.12 ms`, `p95 = 112.25 ms`, `1,325.83 MiB` free min).
+  - Burst needles: `96K` `3/3` (`921.05 pp / 128.15 tg`) + `112K` `3/3` (`892.93 pp / 145.05 tg`), `1,340.36 MiB` free min.
+  - `triple_48k_stress`: `3/3` (`1,584.12 MiB` loaded free, `1,334.21 MiB` free min, `37.09 MiB` GTT).
+  - `quality60`: `58/60 @ 181.39 tok/s` (`coding 18/20`, `reasoning 20/20`, `tool_call 20/20`; failed `hard_code_interval_subtract`, `hard_code_json_flatten`).
+  - 60-min soak: `162 cyc`, `0` err, `378/378` passkeys, `27,592` forks (`24.5%` `b1_wins`), `dual_sum_tg 180.13`, `dual_itl_max 175.63 ms`, `-10.41 MiB` VRAM drift, `86.0°C` max.
+  - `IQ3_XXS` fallback (`2×64K` unified): `A-B-B-A = 152.58 tok/s` (`json +11.95%`, `5/5` self-det), `dual_16k sum_tg = 143.63` (`157.05 ms` max ITL).
+
+**Hard Invariants**:
+1. NEVER modify live serving assets (`/home/<user>/.config/llama-swap/config.yaml`, `/home/<user>/.local/bin/run-fleet-glimmer`, `/home/<user>/.local/bin/run-fleet-inkling`, `/home/<user>/.config/systemd/user/fleet-inference.service`, `releases/phase1..5/`, `inkling2-baki-starter-kit/`, `~/.local/share/baki-inkling2/`, `~/.hermes/plugins/`).
+2. NEVER run `llvm-objcopy` on any binary; use read-only Python `.hip_fatbin` ELF parsing.
+3. Bind test servers strictly to `127.0.0.1:8092`, always run `baki_guard.py preflight` first (confirm `llama-swap` is idle!), pass `HIP_VISIBLE_DEVICES=0 ROCR_VISIBLE_DEVICES=0 --device ROCm0`, abort at junction `>= 98°C` or free VRAM `< 512 MiB`, confirm clean idle return (`~57 MiB` `suspended`).
+4. Enforce `0` real spills / `0 B` private on every new/modified `gfx1201` kernel, `100%` `test-backend-ops -b ROCm0` (`MUL_MAT,MUL_MAT_ID,TOP_K,SET_ROWS,RMS_NORM,SWIGLU,FLASH_ATTN_EXT`) + `test-chat` + `7/7` `test_baki_glimmer_budget.py`, and counterbalanced ABBAs vs immutable `releases/phase5_opt5_rc1/`. Revert regressions cleanly.
+5. Never push to external upstream `llama.cpp` remotes; export `patches/0001..*.patch` (`git am`-verified exact tree onto `471dec17aa`). Include `bin/` prefixes in `candidate_bin_SHA256SUMS`.
+
+**Execution Order**:
+1. **Track 6A (Quick Win — 3-Branch Shallow Tree Fork & `pr_075` Eval):** Implement opt-in 3-branch fork within the `15`-node budget (`L0=9, L1=3, L2=3`, two scratch seqs) and benchmark `--spec-draft-sampling probabilistic` (`pr_075`) on `quality60` + `A-B-B-A`. Keep only if `>= +1.5%` net win over Phase 5 with `5/5` self-det and `quality60 >= 58/60`.
+2. **Track 6B (Architectural Win — In-Place `q8_0/q8_0` RDNA 4 WMMA `fattn-mma-f16` `kv_rows` + Draft Compute Buffer Trim):** Audit `ctx_dft`'s `454.17 MiB` compute buffer reserve and implement in-place `q8_0/q8_0` tile loading inside RDNA 4 `fattn-mma-f16` (`DKQ=DV=128`, `ncols2=8`, `use_kv_rows=true`, zero `K_f16/V_f16` scratch). Require `0` spills, `100%` `FLASH_ATTN_EXT`, `>= +80 MiB` peak VRAM gain, and neutral-or-better prefill/decode (`96K/112K pp >= 890`, `dual_16k >= 111`).
+3. **Track 6C (Quality Push — `58/60 → 60/60`):** Audit `hard_code_interval_subtract` and `hard_code_json_flatten` failures; test prompt/effort/budget fixes or selective higher-precision layer re-quant (using VRAM freed by Track 6B). Target `59–60/60` with zero speed regression.
+4. **Track 6D (5-Gate Certification & Release):** Stage `releases/phase6_opt6_rc1/` (`bin/`-prefixed `candidate_bin_SHA256SUMS`), pass Gates 1–5 (incl. `IQ3_S` `3×64K` unified 60-min guarded soak + `IQ3_XXS` regression ABBA), export `patches/0001..*.patch`, write `runs/phase6/MANIFEST.json` + `handoff/PHASE6_REPORT.md` (with **UNAPPLIED** promotion diff from live `phase5_opt5_rc1`), update `README.md` & `CAMPAIGN_PLAN.md`, commit/push/tag `glimmer15-opt6-rc1`, verify BAKI idle.

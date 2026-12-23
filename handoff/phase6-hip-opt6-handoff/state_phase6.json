@@ -1,0 +1,119 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase_target": "phase6-glimmer15-opt6",
+  "created_at": "2026-12-23",
+  "repo": {
+    "remote": "https://github.com/anpao47/glimmer15-baki-opt.git",
+    "local_path": "/home/<user>/Projects/glimmer15-baki-opt",
+    "branch": "main",
+    "phase5_tag": "glimmer15-opt5-rc1",
+    "phase5_commit": "5eb7e66"
+  },
+  "llama_cpp": {
+    "baki_path": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/llama.cpp",
+    "upstream_master_sha": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+    "phase5_branch": "glimmer15-opt5",
+    "phase5_head_sha": "0162c99",
+    "phase5_tree_sha": "1c28423499e592c1773bbf81750b2f181f1230c6",
+    "phase5_patch_count": 34,
+    "phase6_branch": "glimmer15-opt6"
+  },
+  "baki_cleanup": {
+    "before_gb": 46,
+    "after_gb": 32,
+    "reclaimed_gb": 14,
+    "removed": [
+      "build-hip-opt1..4",
+      "models/Muse-Glimmer-1.5-30B-Magnitude-QAD-IQ3_XXS.gguf",
+      "models/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+      "runs/phase0..4/*.log,*.csv,*.db",
+      "runs/phase1..4/patches_export",
+      ".rocprofv3"
+    ],
+    "preserved": [
+      "releases/phase1..5",
+      "build-hip",
+      "build-vk",
+      "build-hip-opt5",
+      "models/{IQ3_S,IQ3_XXS,dflash-Q4_K_M,SHA256SUMS}",
+      "runs/phase5"
+    ]
+  },
+  "live_serving": {
+    "proxy": "llama-swap (fleet-inference.service) on <BAKI_HOST>:8000",
+    "service_unit": "/home/<user>/.config/systemd/user/fleet-inference.service",
+    "config_yaml": "/home/<user>/.config/llama-swap/config.yaml",
+    "host_tuning_applied": {
+      "vm_swappiness": 10,
+      "unit_limit_memlock": "infinity",
+      "live_pid_max_locked_memory_bytes": 8388608,
+      "live_llama_server_mlock_warnings": 0
+    },
+    "models": {
+      "glimmer-1.5-30b": {
+        "launcher": "/home/<user>/.local/bin/run-fleet-glimmer",
+        "rollback_launchers": ["bak.phase4", "bak.phase3", "bak.phase2", "bak.phase1"],
+        "release_dir_immutable": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase5_opt5_rc1",
+        "backbone": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+        "slots_ctx": "-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0",
+        "flags": "--load-mode mmap+mlock --reasoning-budget 3072 --spec-draft-batch-slots 1 --spec-draft-batch-n 7 --spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 --spec-dflash-tree-sampling 1 --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1",
+        "ttl_s": 600,
+        "live_smoke": {
+          "pid": 2549367,
+          "math_tg_tps": 137.6,
+          "math_draft_accept": "49/108",
+          "tool_call_tg_tps": 253.4,
+          "tool_call_draft_accept": "74/101",
+          "code_gen_tg_tps": 234.4,
+          "code_gen_draft_accept": "152/236 (64.4%)",
+          "vram_free_mib": 1329.55,
+          "gtt_used_mib": 37.09,
+          "swap_delta_mib": -1.59,
+          "mlock_warnings": 0
+        }
+      },
+      "inkling-2-mini": {
+        "launcher": "/home/<user>/.local/bin/run-fleet-inkling",
+        "ttl_s": 600
+      }
+    }
+  },
+  "immutable_references": {
+    "phase5_release_live": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase5_opt5_rc1",
+    "phase5_llama_server_sha256": "3f99a5dc7d1153d052ff4e0f9f85aa33158d04d7ee73f0dbad7823dff003f6fe",
+    "phase5_libggml_hip_sha256": "cf4c1601c8e1d9a6665c943257350a766af1f5c33a38d87c1b8b0ec133653e5d",
+    "phase4_release_rollback": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase4_opt4_rc1",
+    "phase3_release_rollback": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase3_opt3_rc1",
+    "phase2_release_rollback": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase2_opt2_rc1",
+    "phase1_release_rollback": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase1_opt1_rc1",
+    "phase5_build_dir": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip-opt5",
+    "phase6_build_dir": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip-opt6"
+  },
+  "phase5_baselines_iq3_s": {
+    "abba_3x64k_dflash2_5w_mean_tps": 149.26,
+    "abba_3x64k_workloads_tps": {
+      "code_gen": 111.69,
+      "code_edit": 99.69,
+      "reason_low": 146.03,
+      "reason_med": 114.59,
+      "json_structured": 274.32
+    },
+    "dual_16k_3x64k": {"sum_tg": 111.10, "s1_itl_max_ms": 143.12, "s1_itl_p95_ms": 112.25, "vram_free_min_mib": 1325.83},
+    "burst_needle_96k": {"prompt_n": 87479, "hits": "3/3", "pp_tps": 921.05, "tg_tps": 128.15, "vram_free_mib": 1340.46},
+    "burst_needle_112k": {"prompt_n": 102045, "hits": "3/3", "pp_tps": 892.93, "tg_tps": 145.05, "vram_free_mib": 1340.36},
+    "triple_48k_3x64k": {"hits": "3/3", "loaded_free_mib": 1584.12, "vram_free_min_mib": 1334.21, "gtt_used_max_mib": 37.09, "junction_max_c": 86.0},
+    "soak_60m_3x64k_unified": {"cycles": 162, "errors": 0, "passkeys": "378/378", "tree_forks": 27592, "tree_b1_wins": 6771, "b1_win_pct": 24.5, "dual_sum_tg": 180.13, "dual_itl_max_ms": 175.63, "vram_drift_mib": -10.41, "vram_free_min_mib": 1293.48, "junction_max_c": 86.0},
+    "quality60": "58/60 (96.7%) @ 181.39 tok/s (coding 18/20, reasoning 20/20, tool_call 20/20)",
+    "quality60_failures": ["hard_code_interval_subtract", "hard_code_json_flatten"]
+  },
+  "phase5_baselines_iq3_xxs": {
+    "abba_2x64k_p4_vs_p5": "147.01 -> 152.58 (+3.78%, json_structured +11.95%, 5/5 self-det)",
+    "dual_16k_2x64k": {"sum_tg": 143.63, "s1_itl_max_ms": 157.05, "s1_itl_p95_ms": 106.10, "vram_free_min_mib": 2685.63}
+  },
+  "tracks": [
+    "6A: 3-branch shallow speculative tree fork (<=15 draft nodes) + full quality60/ABBA eval of --spec-draft-sampling probabilistic (pr_075)",
+    "6B: In-place q8_0/q8_0 RDNA 4 WMMA fattn-mma-f16 kv_rows kernel (no K_f16/V_f16 scratch) + ctx_dft 454 MiB compute buffer audit/trim",
+    "6C: Quality60 failure audit (hard_code_interval_subtract, hard_code_json_flatten) targeting 59-60/60 without speed regression",
+    "6D: 5-gate certification (glimmer15-opt6-rc1), 60-min guarded soak, patch export, MANIFEST.json, PHASE6_REPORT.md, unapplied promotion diff"
+  ]
+}
