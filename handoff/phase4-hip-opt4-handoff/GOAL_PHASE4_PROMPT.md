@@ -1,0 +1,25 @@
+/goal Execute Phase 4 (`glimmer15-opt4`, Tracks 4B → 4A → 4C) of the Muse-Glimmer-1.5-30B-GSQ-RCO optimization campaign on BAKI's AMD Radeon RX 9070 (`ROCm0`, `gfx1201`, `16,304 MiB`), keeping **`GSQ-RCO IQ3_S` at `3×64K` (`-np 3 -c 196608`, `q8_0/q8_0`)** as the primary target, following `handoff/phase4-hip-opt4-handoff/PHASE4_HANDOFF.md` and `handoff/phase4-hip-opt4-handoff/state_phase4.json`.
+
+**Baseline & Workspace**:
+- Repo root (`GYLF`): `/home/<user>/Projects/glimmer15-baki-opt` (`origin`: `https://github.com/anpao47/glimmer15-baki-opt.git`, `main`, Phase 3 tag `glimmer15-opt3-rc1` at `145033b`).
+- Target host (`BAKI`): `ssh baki` (`<BAKI_HOST>`) — Ryzen 7 7800X3D, `30 GiB` usable DDR5, RX 9070 (`gfx1201`, `16,304 MiB`). Host tuning applied: `vm.swappiness=10`, `LimitMEMLOCK=infinity` (`MLOCK_WARNINGS=0` live).
+- Isolated BAKI workspace: `/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt`.
+- Upstream `llama.cpp`: `.../glimmer15-baki-opt/llama.cpp` pinned at `471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5`, Phase 3 branch `glimmer15-opt3` HEAD `6c979d7` (`patches/0001..0031`, tree `1f62b9398e8ca9c7479756d41a1c3a2170bd7e0f`). Create branch **`glimmer15-opt4`** off `6c979d7` and build in **`build-hip-opt4/`** (`-DLLAMA_BUILD_TESTS=ON`).
+- Live serving (DO NOT TOUCH): `releases/phase3_opt3_rc1/` serving `GSQ-RCO IQ3_S` at `3×64K` (`-np 3 -c 196608 -ctk q8_0 -ctv q8_0`, `mmap+mlock`, `140/64/decode-prio=1`, `--reasoning-budget 3072`). Rollbacks `releases/phase2_opt2_rc1/` and `releases/phase1_opt1_rc1/` strictly untouched.
+- Phase 3 baselines to beat (`GSQ-RCO IQ3_S`):
+  - `2×64K`: raw `d0 tg128 = 40.84`, `p16 = 448.95`, `p512 = 1,284.05`, `p2048 = 1,267.96`, `DFlash-2` 5-workload mean **`131.64 tok/s`** (`code_gen 86.92`, `code_edit 80.03`, `reason_low 132.67`, `reason_med 98.47`, `json_structured 260.11`), `dual_16k sum_tg = 85.79` (`s1_itl_max = 153.86 ms`), `quality60 = 59/60 @ 177.48 tok/s`, 60-min soak `159.0 dual_sum_tg` / `380/380` passkeys / `-3.71 MiB` VRAM drift.
+  - `3×64K`: `triple_48k` `3/3` passkeys (`1,347.73 MiB` free min, `37.10 MiB` GTT), `dual_16k sum_tg = 78.83` (`s1_itl_max = 176.43 ms`, `p95 = 139.89 ms`, `1,340.21 MiB` free min).
+
+**Hard Invariants**:
+1. NEVER modify live serving assets (`/home/<user>/.config/llama-swap/config.yaml`, `/home/<user>/.local/bin/run-fleet-glimmer`, `/home/<user>/.local/bin/run-fleet-inkling`, `/home/<user>/.config/systemd/user/fleet-inference.service`, `releases/phase3_opt3_rc1/`, `releases/phase2_opt2_rc1/`, `releases/phase1_opt1_rc1/`, `inkling2-baki-starter-kit/`, `~/.local/share/baki-inkling2/`, `~/.hermes/plugins/`).
+2. NEVER run `llvm-objcopy` on any binary; use read-only Python `.hip_fatbin` ELF parsing.
+3. Bind test servers strictly to `127.0.0.1:8092`, always run `baki_guard.py preflight` first (confirm `llama-swap` is idle!), pass `HIP_VISIBLE_DEVICES=0 ROCR_VISIBLE_DEVICES=0 --device ROCm0`, abort at junction `>= 98°C` or free VRAM `< 512 MiB`, confirm clean idle return (`~57 MiB` `suspended`).
+4. Enforce `0` real spills / `0 B` private on every new/modified `gfx1201` kernel, `100%` `test-backend-ops -b ROCm0` + `test-chat` + `7/7` `test_baki_glimmer_budget.py`, and counterbalanced ABBAs vs immutable `releases/phase3_opt3_rc1/`. Revert regressions.
+5. Never push to external upstream `llama.cpp` remotes; export `patches/0001..*.patch` (`git am`-verified exact tree onto `471dec17aa`).
+
+**Execution Order**:
+1. **Track 4B (Quick Diagnostic — `IQ3_S` Concurrent `dual_16k` Gap):** Profile `IQ3_S` `dual_16k` (`85.8` at `2×64K` / `78.8` at `3×64K` vs `159.0` soak & `137.6` `IQ3_XXS`) with per-slot accept rates, verify batch histogram (`n=2..16`), and `rocprofv3` (`rocpd`). Sweep `--spec-draft-batch-slots` (`1,2,3`), `--spec-draft-batch-n` (`3,5,7,11,15`), and `--prefill-itl-target-ms` (`140,160`) at `3×64K`. Fix any real `n=2..8` kernel/dispatch bottleneck or document prompt-variance finding.
+2. **Track 4A (`--kv-unified` + 2-Branch Speculative Tree Verify):**
+   - Step 4A-1: Enable and validate `--kv-unified` (`cparams.auto_fkvr=true`) on `IQ3_S` (`-c 196608 -np 3`, ISWA + `DFlash-2` checkpoints). Test single-request `96K`–`112K` needle recall, `dual_16k`, `triple_48k_stress`, self-determinism, and `quality60 >= 59/60`.
+   - Step 4A-2: Implement 2-branch speculative tree verification (`<= 15` total draft nodes) from `DFlash-2`'s top-`k=16` selector lattice when `p1 < threshold` (`0.65..0.85`) at `m ∈ {0..3}` to lift `code_gen` and `code_edit` without regressing `json_structured`. Revert cleanly if net gain `< +2.5%` or non-deterministic.
+3. **Track 4C (5-Gate Certification & Release):** Stage `releases/phase4_opt4_rc1/`, pass Gates 1–5 (incl. `IQ3_S` `3×64K`/unified 60-min guarded soak w/ `mmap+mlock` + `IQ3_XXS` regression ABBA), export `patches/0001..*.patch`, write `runs/phase4/MANIFEST.json` + `handoff/PHASE4_REPORT.md` (with **UNAPPLIED** promotion diff from live `phase3_opt3_rc1`), update `README.md` & `CAMPAIGN_PLAN.md`, commit/push/tag `glimmer15-opt4-rc1`, verify BAKI idle.
