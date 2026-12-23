@@ -1,0 +1,42 @@
+{
+  "release": "phase3_opt3_rc1",
+  "head": "6c979d7",
+  "ops": {
+    "MUL_MAT": {
+      "pass": true,
+      "summary": "3174/3174 tests passed",
+      "rc": 0
+    },
+    "MUL_MAT_ID": {
+      "pass": true,
+      "summary": "1761/1761 tests passed",
+      "rc": 0
+    },
+    "TOP_K": {
+      "pass": true,
+      "summary": "534/534 tests passed",
+      "rc": 0
+    },
+    "SET_ROWS": {
+      "pass": true,
+      "summary": "212/212 tests passed",
+      "rc": 0
+    },
+    "RMS_NORM": {
+      "pass": true,
+      "summary": "121/121 tests passed",
+      "rc": 0
+    },
+    "SWIGLU": {
+      "pass": true,
+      "summary": "36/36 tests passed",
+      "rc": 0
+    }
+  },
+  "test_chat": {
+    "pass": true,
+    "rc": 0,
+    "summary": "[chat] All tests passed!"
+  },
+  "pass": true
+}

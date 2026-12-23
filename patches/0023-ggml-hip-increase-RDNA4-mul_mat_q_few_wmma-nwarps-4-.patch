@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 19:08:00 -0500
+Subject: [PATCH 23/31] ggml-hip: increase RDNA4 mul_mat_q_few_wmma nwarps 4 ->
+ 8
+
+---
+ ggml/src/ggml-cuda/mmq-few.cu | 15 ++++++++-------
+ 1 file changed, 8 insertions(+), 7 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 57b0690..9e4d2c5 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -1025,7 +1025,8 @@ static constexpr __host__ __device__ bool mmq_few_wmma_unaligned(const ggml_type
+ }
+ 
+ // the reduction over the warps
+-static constexpr int MMQ_FEW_WMMA_NBYTES_SHARED = (MMQ_FEW_NWARPS - 1)*8*WARP_SIZE*sizeof(float);
++static constexpr int MMQ_FEW_WMMA_NWARPS        = 8;
++static constexpr int MMQ_FEW_WMMA_NBYTES_SHARED = (MMQ_FEW_WMMA_NWARPS - 1)*8*WARP_SIZE*sizeof(float);
+ 
+ #if defined(AMD_WMMA_AVAILABLE)
+ 
+@@ -2025,14 +2026,14 @@ static __device__ __forceinline__ void mmq_few_wmma_vec_dot(const char * x, cons
+ 
+ // The warps split K in units of 256 values, a block has 16 src0 rows. half: at most 8 src1 columns.
+ template <ggml_type type, bool half>
+-__launch_bounds__(MMQ_FEW_NWARPS*WARP_SIZE, 1)
++__launch_bounds__(MMQ_FEW_WMMA_NWARPS*WARP_SIZE, 1)
+ static __global__ void mul_mat_q_few_wmma(
+         const char * x, const int4 * y_ptr, float * dst,
+         const int nunits, const int nrows_x, const int ncols_dst, const int64_t stride_row_x, const int stride_col_dst,
+         const int channel_ratio, const int64_t stride_channel_x, const int stride_channel_dst,
+         const int sample_ratio, const int64_t stride_sample_x, const int stride_sample_dst) {
+ #if defined(AMD_WMMA_AVAILABLE)
+-    constexpr int nwarps    = MMQ_FEW_NWARPS;
++    constexpr int nwarps    = MMQ_FEW_WMMA_NWARPS;
+     constexpr int warp_size = WARP_SIZE;
+     constexpr int unit_size = mmq_few_wmma_unit_size(type);
+     static_assert(mmq_few_wmma_supported(type), "unsupported type");
+@@ -2182,7 +2183,7 @@ static void launch_mul_mat_q_few_wmma(const ggml_tensor * src0, const ggml_tenso
+     const int nunits = ne00 / QK_K;
+ 
+     const dim3 block_nums((ne01 + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS, ne12, ne13);
+-    const dim3 block_dims(WARP_SIZE, MMQ_FEW_NWARPS, 1);
++    const dim3 block_dims(WARP_SIZE, MMQ_FEW_WMMA_NWARPS, 1);
+     const ggml_cuda_kernel_launch_params params(block_nums, block_dims, MMQ_FEW_WMMA_NBYTES_SHARED, stream);
+     ggml_cuda_kernel_launch(mul_mat_q_few_wmma<type, half>, params,
+         (const char *) src0->data, src1_q, (float *) dst->data,
+@@ -2526,7 +2527,7 @@ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor
+ #define MMQ_FEW_WMMA_SWIGLU_PAIRS(X) X(IQ1_M, IQ2_S) X(IQ1_S, Q3_K) X(IQ2_S, IQ1_S) X(IQ2_S, IQ2_S) X(IQ2_S, IQ2_XS) X(IQ2_S, IQ2_XXS) X(IQ2_S, IQ3_S) X(IQ2_S, IQ3_XXS) X(IQ2_S, Q2_K) X(IQ2_S, Q3_K) X(IQ2_XS, IQ1_S) X(IQ2_XXS, IQ2_XS) X(IQ2_XXS, IQ3_S) X(IQ3_S, IQ2_S) X(IQ3_S, IQ2_XS) X(IQ3_S, IQ3_S) X(IQ3_S, IQ3_XXS) X(IQ3_S, Q2_K) X(IQ3_S, Q3_K) X(IQ3_XXS, IQ1_S) X(IQ3_XXS, IQ2_S) X(IQ3_XXS, IQ2_XS) X(IQ3_XXS, IQ2_XXS) X(IQ3_XXS, IQ3_S) X(IQ3_XXS, IQ3_XXS) X(IQ3_XXS, IQ4_XS) X(IQ3_XXS, Q2_K) X(IQ3_XXS, Q3_K) X(Q2_0, IQ2_S) X(Q2_0, IQ2_XXS) X(Q2_0, IQ3_S) X(Q2_K, IQ2_S) X(Q2_K, IQ2_XS) X(Q2_K, IQ2_XXS) X(Q2_K, IQ3_XXS) X(Q2_K, Q2_K) X(Q3_K, IQ1_M) X(Q3_K, IQ2_S) X(Q3_K, IQ3_S) X(Q3_K, IQ3_XXS) X(Q3_K, Q2_K) X(Q3_K, Q3_K) X(Q4_K, Q4_K)
+ 
+ template <ggml_type type_up, ggml_type type_gate>
+-__launch_bounds__(MMQ_FEW_NWARPS*WARP_SIZE, 1)
++__launch_bounds__(MMQ_FEW_WMMA_NWARPS*WARP_SIZE, 1)
+ static __global__ void mul_mat_q_few_wmma_swiglu(
+         const char * x_up, const char * x_gate, const int4 * y_ptr, float * dst,
+         const int nunits, const int nrows_x, const int ncols_dst,
+@@ -2534,7 +2535,7 @@ static __global__ void mul_mat_q_few_wmma_swiglu(
+         const int channel_ratio, const int64_t stride_channel_up, const int64_t stride_channel_gate, const int stride_channel_dst,
+         const int sample_ratio,  const int64_t stride_sample_up,  const int64_t stride_sample_gate,  const int stride_sample_dst) {
+ #if defined(AMD_WMMA_AVAILABLE)
+-    constexpr int nwarps         = MMQ_FEW_NWARPS;
++    constexpr int nwarps         = MMQ_FEW_WMMA_NWARPS;
+     constexpr int warp_size      = WARP_SIZE;
+     constexpr int unit_size_up   = mmq_few_wmma_unit_size(type_up);
+     constexpr int unit_size_gate = mmq_few_wmma_unit_size(type_gate);
+@@ -2620,7 +2621,7 @@ static void launch_mul_mat_q_few_wmma_swiglu(
+     const ggml_tensor * src1   = up->src[1];
+     const int nunits = int(x_up->ne[0] / QK_K);
+     const dim3 block_nums((x_up->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS, src1->ne[2], src1->ne[3]);
+-    const dim3 block_dims(WARP_SIZE, MMQ_FEW_NWARPS, 1);
++    const dim3 block_dims(WARP_SIZE, MMQ_FEW_WMMA_NWARPS, 1);
+     const ggml_cuda_kernel_launch_params params(block_nums, block_dims, 2*MMQ_FEW_WMMA_NBYTES_SHARED, stream);
+     ggml_cuda_kernel_launch(mul_mat_q_few_wmma_swiglu<type_up, type_gate>, params,
+         (const char *) x_up->data, (const char *) x_gate->data, src1_q, (float *) glu->data,

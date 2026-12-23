@@ -1,0 +1,126 @@
+{
+  "quality36_iq3s_b3072": {
+    "coding": {
+      "passed": 12,
+      "total": 12,
+      "mean_tg_tps": 196.77
+    },
+    "reasoning": {
+      "passed": 12,
+      "total": 12,
+      "mean_tg_tps": 110.66
+    },
+    "tool_call": {
+      "passed": 12,
+      "total": 12,
+      "mean_tg_tps": 236.51
+    },
+    "orig18_passed": 20,
+    "orig18_total": 20,
+    "overall_passed": 36,
+    "overall_total": 36,
+    "overall_mean_tg_tps": 181.31
+  },
+  "quality60": {
+    "opt3_iq3s": {
+      "summary": {
+        "coding": {
+          "passed": 19,
+          "total": 20,
+          "mean_tg_tps": 177.37
+        },
+        "reasoning": {
+          "passed": 20,
+          "total": 20,
+          "mean_tg_tps": 126.39
+        },
+        "tool_call": {
+          "passed": 20,
+          "total": 20,
+          "mean_tg_tps": 228.68
+        },
+        "orig18_passed": 20,
+        "orig18_total": 18,
+        "v2_36_passed": 36,
+        "v2_36_total": 34,
+        "hard24_passed": 23,
+        "hard24_total": 24,
+        "overall_passed": 59,
+        "overall_total": 60,
+        "overall_mean_tg_tps": 177.48
+      },
+      "misses": [
+        "hard_code_interval_subtract"
+      ]
+    },
+    "opt3_iq3xxs": {
+      "summary": {
+        "coding": {
+          "passed": 16,
+          "total": 20,
+          "mean_tg_tps": 162.94
+        },
+        "reasoning": {
+          "passed": 20,
+          "total": 20,
+          "mean_tg_tps": 123.05
+        },
+        "tool_call": {
+          "passed": 19,
+          "total": 20,
+          "mean_tg_tps": 213.58
+        },
+        "orig18_passed": 19,
+        "orig18_total": 18,
+        "v2_36_passed": 35,
+        "v2_36_total": 34,
+        "hard24_passed": 20,
+        "hard24_total": 24,
+        "overall_passed": 55,
+        "overall_total": 60,
+        "overall_mean_tg_tps": 166.52
+      },
+      "misses": [
+        "code_rpn_eval",
+        "hard_code_dijkstra_path",
+        "hard_code_interval_subtract",
+        "hard_code_json_flatten",
+        "hard_tool_parallel_three"
+      ]
+    },
+    "inkling2_v21": {
+      "summary": {
+        "coding": {
+          "passed": 17,
+          "total": 20,
+          "mean_tg_tps": 141.58
+        },
+        "reasoning": {
+          "passed": 20,
+          "total": 20,
+          "mean_tg_tps": 135.06
+        },
+        "tool_call": {
+          "passed": 19,
+          "total": 20,
+          "mean_tg_tps": 166.76
+        },
+        "orig18_passed": 20,
+        "orig18_total": 18,
+        "v2_36_passed": 36,
+        "v2_36_total": 34,
+        "hard24_passed": 20,
+        "hard24_total": 24,
+        "overall_passed": 56,
+        "overall_total": 60,
+        "overall_mean_tg_tps": 147.8
+      },
+      "misses": [
+        "hard_code_dijkstra_path",
+        "hard_code_interval_subtract",
+        "hard_code_json_flatten",
+        "hard_tool_parallel_mixed_types"
+      ]
+    }
+  }
+}

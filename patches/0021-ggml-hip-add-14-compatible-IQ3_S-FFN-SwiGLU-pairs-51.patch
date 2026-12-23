@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 18:40:55 -0500
+Subject: [PATCH 21/31] ggml-hip: add 14 compatible IQ3_S FFN SwiGLU pairs
+ (51/52 fused layers)
+
+---
+ ggml/src/ggml-cuda/mmq-few.cu | 2 +-
+ ggml/src/ggml-cuda/mmvq.cu    | 4 ++--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index e007d35..32c24e7 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -2518,7 +2518,7 @@ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor
+ // Fused dense ffn_up + ffn_gate + SwiGLU for RDNA 3/4 WMMA (ncols in [9, 16]).
+ // Supports mixed quant pairs (up, gate) sharing the exact same src1_q8_1 ds_layout.
+ // -----------------------------------------------------------------------------
+-#define MMQ_FEW_WMMA_SWIGLU_PAIRS(X)     X(IQ2_S,   IQ1_S)       X(IQ2_S,   IQ2_S)       X(IQ2_S,   IQ2_XS)      X(IQ2_S,   IQ2_XXS)     X(IQ2_S,   IQ3_S)       X(IQ2_S,   IQ3_XXS)     X(IQ2_S,   Q2_K)        X(IQ2_S,   Q3_K)        X(IQ2_XS,  IQ1_S)       X(IQ3_S,   IQ2_S)       X(IQ3_S,   IQ2_XS)      X(IQ3_S,   IQ3_S)       X(IQ3_S,   IQ3_XXS)     X(IQ3_S,   Q2_K)        X(IQ3_S,   Q3_K)        X(IQ3_XXS, IQ1_S)       X(IQ3_XXS, IQ2_S)       X(IQ3_XXS, IQ2_XS)      X(IQ3_XXS, IQ2_XXS)     X(IQ3_XXS, IQ3_S)       X(IQ3_XXS, IQ3_XXS)     X(Q2_0,    IQ2_S)       X(Q2_0,    IQ2_XXS)     X(Q2_0,    IQ3_S)       X(Q2_K,    IQ2_S)       X(Q2_K,    IQ2_XS)      X(Q2_K,    Q2_K)        X(Q3_K,    IQ1_M)       X(Q4_K,    Q4_K)
++#define MMQ_FEW_WMMA_SWIGLU_PAIRS(X) X(IQ1_M, IQ2_S) X(IQ1_S, Q3_K) X(IQ2_S, IQ1_S) X(IQ2_S, IQ2_S) X(IQ2_S, IQ2_XS) X(IQ2_S, IQ2_XXS) X(IQ2_S, IQ3_S) X(IQ2_S, IQ3_XXS) X(IQ2_S, Q2_K) X(IQ2_S, Q3_K) X(IQ2_XS, IQ1_S) X(IQ2_XXS, IQ2_XS) X(IQ2_XXS, IQ3_S) X(IQ3_S, IQ2_S) X(IQ3_S, IQ2_XS) X(IQ3_S, IQ3_S) X(IQ3_S, IQ3_XXS) X(IQ3_S, Q2_K) X(IQ3_S, Q3_K) X(IQ3_XXS, IQ1_S) X(IQ3_XXS, IQ2_S) X(IQ3_XXS, IQ2_XS) X(IQ3_XXS, IQ2_XXS) X(IQ3_XXS, IQ3_S) X(IQ3_XXS, IQ3_XXS) X(IQ3_XXS, IQ4_XS) X(IQ3_XXS, Q2_K) X(IQ3_XXS, Q3_K) X(Q2_0, IQ2_S) X(Q2_0, IQ2_XXS) X(Q2_0, IQ3_S) X(Q2_K, IQ2_S) X(Q2_K, IQ2_XS) X(Q2_K, IQ2_XXS) X(Q2_K, IQ3_XXS) X(Q2_K, Q2_K) X(Q3_K, IQ1_M) X(Q3_K, IQ2_S) X(Q3_K, IQ3_S) X(Q3_K, IQ3_XXS) X(Q3_K, Q2_K) X(Q3_K, Q3_K) X(Q4_K, Q4_K)
+ 
+ template <ggml_type type_up, ggml_type type_gate>
+ __launch_bounds__(MMQ_FEW_NWARPS*WARP_SIZE, 1)
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index 323c219..368cc2d 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1811,10 +1811,10 @@ void ggml_cuda_op_mul_mat_vec_q(
+ // Track 2B.3: Mixed-type MMVQ + SwiGLU (two sequential K loops, L1D-hot q8_1)
+ // and sibling same-type MMVQ pair (Q8_0 attn_k + attn_v in a single launch).
+ // -----------------------------------------------------------------------------
+-#define MMVQ_MIXED_SWIGLU_PAIRS_ALL(X)     X(IQ2_S,   IQ1_S)       X(IQ2_S,   IQ2_S)       X(IQ2_S,   IQ2_XS)      X(IQ2_S,   IQ2_XXS)     X(IQ2_S,   IQ3_S)       X(IQ2_S,   IQ3_XXS)     X(IQ2_S,   Q2_K)        X(IQ2_S,   Q3_K)        X(IQ2_XS,  IQ1_S)       X(IQ3_S,   IQ2_S)       X(IQ3_S,   IQ2_XS)      X(IQ3_S,   IQ3_S)       X(IQ3_S,   IQ3_XXS)     X(IQ3_S,   Q2_K)        X(IQ3_S,   Q3_K)        X(IQ3_XXS, IQ1_S)       X(IQ3_XXS, IQ2_S)       X(IQ3_XXS, IQ2_XS)      X(IQ3_XXS, IQ2_XXS)     X(IQ3_XXS, IQ3_S)       X(IQ3_XXS, IQ3_XXS)     X(Q2_0,    IQ2_S)       X(Q2_0,    IQ2_XXS)     X(Q2_0,    IQ3_S)       X(Q2_K,    IQ2_S)       X(Q2_K,    IQ2_XS)      X(Q2_K,    Q2_K)        X(Q3_K,    IQ1_M)
++#define MMVQ_MIXED_SWIGLU_PAIRS_ALL(X) X(IQ1_M, IQ2_S) X(IQ1_S, Q3_K) X(IQ2_S, IQ1_S) X(IQ2_S, IQ2_S) X(IQ2_S, IQ2_XS) X(IQ2_S, IQ2_XXS) X(IQ2_S, IQ3_S) X(IQ2_S, IQ3_XXS) X(IQ2_S, Q2_K) X(IQ2_S, Q3_K) X(IQ2_XS, IQ1_S) X(IQ2_XXS, IQ2_XS) X(IQ2_XXS, IQ3_S) X(IQ3_S, IQ2_S) X(IQ3_S, IQ2_XS) X(IQ3_S, IQ3_S) X(IQ3_S, IQ3_XXS) X(IQ3_S, Q2_K) X(IQ3_S, Q3_K) X(IQ3_XXS, IQ1_S) X(IQ3_XXS, IQ2_S) X(IQ3_XXS, IQ2_XS) X(IQ3_XXS, IQ2_XXS) X(IQ3_XXS, IQ3_S) X(IQ3_XXS, IQ3_XXS) X(IQ3_XXS, IQ4_XS) X(IQ3_XXS, Q2_K) X(IQ3_XXS, Q3_K) X(Q2_0, IQ2_S) X(Q2_0, IQ2_XXS) X(Q2_0, IQ3_S) X(Q2_K, IQ2_S) X(Q2_K, IQ2_XS) X(Q2_K, IQ2_XXS) X(Q2_K, IQ3_XXS) X(Q2_K, Q2_K) X(Q3_K, IQ1_M) X(Q3_K, IQ2_S) X(Q3_K, IQ3_S) X(Q3_K, IQ3_XXS) X(Q3_K, Q2_K) X(Q3_K, Q3_K)
+ 
+ // Only mixed pairs at n=1 (same-type n=1 already uses upstream mul_mat_vec_q fusion).
+-#define MMVQ_MIXED_SWIGLU_PAIRS_DIFF(X)     X(IQ2_S,   IQ1_S)       X(IQ2_S,   IQ2_XS)      X(IQ2_S,   IQ2_XXS)     X(IQ2_S,   IQ3_S)       X(IQ2_S,   IQ3_XXS)     X(IQ2_S,   Q2_K)        X(IQ2_S,   Q3_K)        X(IQ2_XS,  IQ1_S)       X(IQ3_S,   IQ2_S)       X(IQ3_S,   IQ2_XS)      X(IQ3_S,   IQ3_XXS)     X(IQ3_S,   Q2_K)        X(IQ3_S,   Q3_K)        X(IQ3_XXS, IQ1_S)       X(IQ3_XXS, IQ2_S)       X(IQ3_XXS, IQ2_XS)      X(IQ3_XXS, IQ2_XXS)     X(IQ3_XXS, IQ3_S)       X(Q2_0,    IQ2_S)       X(Q2_0,    IQ2_XXS)     X(Q2_0,    IQ3_S)       X(Q2_K,    IQ2_S)       X(Q2_K,    IQ2_XS)      X(Q3_K,    IQ1_M)
++#define MMVQ_MIXED_SWIGLU_PAIRS_DIFF(X) X(IQ1_M, IQ2_S) X(IQ1_S, Q3_K) X(IQ2_S, IQ1_S) X(IQ2_S, IQ2_XS) X(IQ2_S, IQ2_XXS) X(IQ2_S, IQ3_S) X(IQ2_S, IQ3_XXS) X(IQ2_S, Q2_K) X(IQ2_S, Q3_K) X(IQ2_XS, IQ1_S) X(IQ2_XXS, IQ2_XS) X(IQ2_XXS, IQ3_S) X(IQ3_S, IQ2_S) X(IQ3_S, IQ2_XS) X(IQ3_S, IQ3_XXS) X(IQ3_S, Q2_K) X(IQ3_S, Q3_K) X(IQ3_XXS, IQ1_S) X(IQ3_XXS, IQ2_S) X(IQ3_XXS, IQ2_XS) X(IQ3_XXS, IQ2_XXS) X(IQ3_XXS, IQ3_S) X(IQ3_XXS, IQ4_XS) X(IQ3_XXS, Q2_K) X(IQ3_XXS, Q3_K) X(Q2_0, IQ2_S) X(Q2_0, IQ2_XXS) X(Q2_0, IQ3_S) X(Q2_K, IQ2_S) X(Q2_K, IQ2_XS) X(Q2_K, IQ2_XXS) X(Q2_K, IQ3_XXS) X(Q3_K, IQ1_M) X(Q3_K, IQ2_S) X(Q3_K, IQ3_S) X(Q3_K, IQ3_XXS) X(Q3_K, Q2_K)
+ 
+ template <ggml_type type_up, ggml_type type_gate, int ncols_dst, int nwarps>
+ __launch_bounds__(nwarps*WARP_SIZE, 1)

@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 18:56:11 -0500
+Subject: [PATCH 22/31] ggml-hip: vectorize IQ3_S/IQ3_XXS WMMA weight loads and
+ hoist qh/scales
+
+---
+ ggml/src/ggml-cuda/mmq-few.cu | 33 +++++++++++++++++++--------------
+ 1 file changed, 19 insertions(+), 14 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 32c24e7..57b0690 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -1290,30 +1290,33 @@ template <bool half>
+ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_iq3_s(const char * x, const int4 * y, float (&sum)[8]) {
+     const block_iq3_s * bx = (const block_iq3_s *) x;
+     const float d = __half2float(bx->d);
++    const uint32_t qh0 = (uint32_t) get_int_b2(bx->qh, 0);
++    const uint32_t qh1 = (uint32_t) get_int_b2(bx->qh, 1);
++    const uint32_t scales_u32 = (uint32_t) get_int_b2(bx->scales, 0);
+ 
+     float sum_d[8] = {0.0f};
+     const int h = threadIdx.x / 16;
+     const int i0 = (4 - MMQ_FEW_WMMA_NE)*h;
+ #pragma unroll
+     for (int s = 0; s < 8; ++s) {
+-        const int qh = bx->qh[s];
+-        const int ls = 1 + 2*((bx->scales[s/2] >> (4*(s % 2))) & 0x0F);
++        const uint32_t qh = (((s < 4 ? qh0 : qh1) >> (8*(s & 3))) & 0xFFu);
++        const int ls = 1 + 2*int((scales_u32 >> (4*s)) & 0x0Fu);
+ 
+         int b_lo[MMQ_FEW_WMMA_NE];
+         int b_hi[MMQ_FEW_WMMA_NE];
+         if constexpr (MMQ_FEW_WMMA_NE == 2) {
+-            const int k0 = 2*h + 0;
+-            const int k1 = 2*h + 1;
+-            const int g0 = iq3s_grid[bx->qs[8*s + k0] | (((qh >> k0) & 1) << 8)];
+-            const int g1 = iq3s_grid[bx->qs[8*s + k1] | (((qh >> k1) & 1) << 8)];
++            const uint32_t q_lo = *(const uint16_t *) (bx->qs + 8*s + 2*h);
++            const uint32_t q_hi = *(const uint16_t *) (bx->qs + 8*s + 4 + 2*h);
++            const uint32_t qh_lo = qh >> (2*h);
++            const uint32_t qh_hi = qh >> (4 + 2*h);
++            const int g0 = iq3s_grid[(q_lo & 0xFFu) | ((qh_lo & 1u) << 8)];
++            const int g1 = iq3s_grid[(q_lo >> 8)    | ((qh_lo & 2u) << 7)];
+             const uint32_t sp_lo = bx->signs[4*s + h];
+             b_lo[0] = mmq_few_wmma_apply_sign4(g0, sp_lo);
+             b_lo[1] = mmq_few_wmma_apply_sign4(g1, sp_lo >> 4);
+ 
+-            const int k2 = 4 + 2*h + 0;
+-            const int k3 = 4 + 2*h + 1;
+-            const int g2 = iq3s_grid[bx->qs[8*s + k2] | (((qh >> k2) & 1) << 8)];
+-            const int g3 = iq3s_grid[bx->qs[8*s + k3] | (((qh >> k3) & 1) << 8)];
++            const int g2 = iq3s_grid[(q_hi & 0xFFu) | ((qh_hi & 1u) << 8)];
++            const int g3 = iq3s_grid[(q_hi >> 8)    | ((qh_hi & 2u) << 7)];
+             const uint32_t sp_hi = bx->signs[4*s + 2 + h];
+             b_hi[0] = mmq_few_wmma_apply_sign4(g2, sp_hi);
+             b_hi[1] = mmq_few_wmma_apply_sign4(g3, sp_hi >> 4);
+@@ -1365,13 +1368,15 @@ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_iq3_xxs(const char *
+         if constexpr (MMQ_FEW_WMMA_NE == 2) {
+             const uint32_t s7_lo = (aux32 >> (7*h)) & 0x7Fu;
+             const uint32_t s8_lo = s7_lo ^ ((__popc(s7_lo) & 1u) << 7);
+-            b_lo[0] = mmq_few_wmma_apply_sign4(iq3xxs_grid[bx->qs[q_base + 2*h + 0]], s8_lo);
+-            b_lo[1] = mmq_few_wmma_apply_sign4(iq3xxs_grid[bx->qs[q_base + 2*h + 1]], s8_lo >> 4);
++            const uint32_t q_lo = *(const uint16_t *) (bx->qs + q_base + 2*h);
++            b_lo[0] = mmq_few_wmma_apply_sign4(iq3xxs_grid[q_lo & 0xFFu], s8_lo);
++            b_lo[1] = mmq_few_wmma_apply_sign4(iq3xxs_grid[q_lo >> 8],    s8_lo >> 4);
+ 
+             const uint32_t s7_hi = (aux32 >> (7*(2 + h))) & 0x7Fu;
+             const uint32_t s8_hi = s7_hi ^ ((__popc(s7_hi) & 1u) << 7);
+-            b_hi[0] = mmq_few_wmma_apply_sign4(iq3xxs_grid[bx->qs[q_base + 4 + 2*h + 0]], s8_hi);
+-            b_hi[1] = mmq_few_wmma_apply_sign4(iq3xxs_grid[bx->qs[q_base + 4 + 2*h + 1]], s8_hi >> 4);
++            const uint32_t q_hi = *(const uint16_t *) (bx->qs + q_base + 4 + 2*h);
++            b_hi[0] = mmq_few_wmma_apply_sign4(iq3xxs_grid[q_hi & 0xFFu], s8_hi);
++            b_hi[1] = mmq_few_wmma_apply_sign4(iq3xxs_grid[q_hi >> 8],    s8_hi >> 4);
+         } else {
+ #pragma unroll
+             for (int l = 0; l < 2; ++l) {

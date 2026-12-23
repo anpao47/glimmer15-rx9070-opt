@@ -2,13 +2,28 @@
 
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**)
-- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase2_opt2_rc1/`** (`b21-0743da2`, `--load-mode mmap+mlock --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1`) alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). `releases/phase1_opt1_rc1/` is preserved as immutable rollback.
-- **Phase 3 Handoff (`IQ3_S` `2×64K` Target):** [`handoff/phase3-hip-opt3-handoff/`](handoff/phase3-hip-opt3-handoff/) ([`PHASE3_HANDOFF.md`](handoff/phase3-hip-opt3-handoff/PHASE3_HANDOFF.md) · [`GOAL_PHASE3_PROMPT.md`](handoff/phase3-hip-opt3-handoff/GOAL_PHASE3_PROMPT.md) · [`state_phase3.json`](handoff/phase3-hip-opt3-handoff/state_phase3.json))
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**)
+- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase2_opt2_rc1/`** (`IQ3_XXS`, `--load-mode mmap+mlock --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1`) alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). **`releases/phase3_opt3_rc1/` (`IQ3_S` primary / `IQ3_XXS` fallback)** is staged & certified awaiting operator approval of the unapplied promotion diff in [`handoff/PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md). `releases/phase1_opt1_rc1/` is preserved as rollback.
+- **Phase 3 Certified Report (`IQ3_S` `2×64K`):** [`handoff/PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md) · [`runs/phase3/MANIFEST.json`](runs/phase3/MANIFEST.json)
 - **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
-- **Patch Series:** [`patches/0001..0020`](patches/) (`git am` verified byte-identical to `0743da2` on `llama.cpp` `471dec17aa`)
+- **Patch Series:** [`patches/0001..0031`](patches/) (`git am` verified exact tree `1f62b9398e8ca9c7479756d41a1c3a2170bd7e0f` on `llama.cpp` `471dec17aa`)
 - **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
+
+## Certified Phase 3 Highlights (`glimmer15-opt3-rc1`, `2×64K`, `q8_0/q8_0`)
+
+All **5 certification gates PASS** (`580/580` audited Glimmer kernels / `0` spills / `0 B` private, `test-backend-ops` 100% + `test-chat` + `7/7` middleware, counterbalanced ABBAs + `dual_48k` `1,892.11 MiB` free min + `3/3` longctx + `3/3` multi-hop QA, 60-min guarded `IQ3_S` soak `163` cycles / `0` errors / `380/380` passkeys / `-3.71 MiB` VRAM drift, `31` patches `git am`-verified exact).
+
+| Metric | `IQ3_S` (`phase2 → phase3`) | `IQ3_XXS` (`phase2 → phase3`) | `inkling-2-mini V21` (ref) |
+|---|---:|---:|---:|
+| **`quality60` (20/20/20)** | **`59/60 (98.3%) @ 177.48 tok/s`** | `55/60 (91.7%) @ 166.52 tok/s` | `56/60 (93.3%) @ 147.80 tok/s` |
+| `quality36 @ 3072` | **`36/36 @ 181.31 tok/s`** | — | — |
+| Raw `d=0 tg128` / `p16` | `39.90→40.84` / **`426.51→448.95 (+5.26%)`** | `42.15→42.29` / **`378.39→447.47 (+18.26%)`** | — |
+| Raw `d=0 p512` / `p2048` | **`1,249.28→1,284.05 (+2.78%)`** / **`1,230.75→1,267.96 (+3.02%)`** | **`1,229.02→1,281.79 (+4.29%)`** / **`1,237.33→1,265.57 (+2.28%)`** | — |
+| `DFlash-2` ABBA Mean | `132.40→131.64` *(self-det. `true`)* | **`133.10→142.00 (+6.69%)`** | — |
+| `dual_16k sum_tg` / S1 ITL max | `85.13→85.79` / `153.86 ms` | **`129.20→137.61 (+6.51%)`** / `161.57 ms` | — |
+| `dual_48k` (`45.2K + 45.2K`) | **`2/2` passkeys, `1,892.11 MiB` free min** | — | — |
+| 60-Min Soak (`mmap+mlock`) | **`163 cyc / 0 err / 380/380 / -3.71 MiB`** | — | — |
 
 ## Certified Phase 2 Results (`glimmer15-opt2-rc1`, `2×64K`, `q8_0/q8_0`)
 
@@ -29,9 +44,9 @@ All 5 certification gates **PASS** (ELF `444` audited new/modified kernels / `0`
 
 ## Directory Layout
 
-* `patches/` — 20 clean `llama.cpp` patches (`0001..0020`) off `471dec17aa`
+* `patches/` — 31 clean `llama.cpp` patches (`0001..0031`) off `471dec17aa`
 * `plugins/baki-glimmer-budget/` — Hermes `llm_request` budget, sampling & coding step-budget middleware
-* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `quality_screen.py`, `quality_screen_v2.py`, `phase1_soak.py`
+* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `quality_screen.py`, `quality_screen_v2.py`, `quality_screen_v3.py`, `dual_48k_stress.py`, `track3e_extra.py`, `phase1_soak.py`
 * `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`, `quality_screen_v2.py`
-* `runs/phase0/`, `runs/phase1/`, `runs/phase2/` — Recorded benchmark JSONs & `MANIFEST.json`
-* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), and [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md)
+* `runs/phase0/`, `runs/phase1/`, `runs/phase2/`, `runs/phase3/` — Recorded benchmark JSONs & `MANIFEST.json`
+* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md), and [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md)

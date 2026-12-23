@@ -1,0 +1,162 @@
+{
+  "mode": "mmap_mlock",
+  "preflight": {
+    "ts": 1797989692.407,
+    "runtime_status": "active",
+    "vram_total_mib": 16304.0,
+    "vram_used_mib": 57.14,
+    "vram_free_mib": 16246.86,
+    "gtt_used_mib": 14.78,
+    "junction_c": 57.0,
+    "power_w": 13.0,
+    "ram_avail_mib": 28029.46,
+    "swap_used_mib": 919.95,
+    "proc_rss_mib": null
+  },
+  "swap_before_mib": 919.95,
+  "shell_rlimit_memlock": [
+    8388608,
+    8388608
+  ],
+  "live_llama_swap_memlock_limit": "Max locked memory         unlimited            unlimited            bytes",
+  "runs": [
+    {
+      "tag": "warmup",
+      "prompt_n": 156,
+      "predicted_n": 17,
+      "tg_tps": 83.45,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "coding",
+      "prompt_n": 32,
+      "predicted_n": 129,
+      "tg_tps": 189.56,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "reasoning",
+      "prompt_n": 40,
+      "predicted_n": 189,
+      "tg_tps": 155.45,
+      "finish_reason": "stop"
+    },
+    {
+      "tag": "json",
+      "prompt_n": 37,
+      "predicted_n": 115,
+      "tg_tps": 184.96,
+      "finish_reason": "stop"
+    }
+  ],
+  "cmd": [
+    "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/build-hip-opt3/bin/llama-server",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8092",
+    "-m",
+    "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+    "-ngl",
+    "99",
+    "--ctx-size",
+    "131072",
+    "--parallel",
+    "2",
+    "-ctk",
+    "q8_0",
+    "-ctv",
+    "q8_0",
+    "-fa",
+    "on",
+    "-b",
+    "2048",
+    "-ub",
+    "512",
+    "--jinja",
+    "--no-webui",
+    "--device",
+    "ROCm0",
+    "--model-draft",
+    "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+    "-ngld",
+    "99",
+    "--spec-type",
+    "draft-dflash",
+    "--spec-draft-n-max",
+    "15",
+    "--spec-draft-device",
+    "ROCm0",
+    "--spec-draft-batch-slots",
+    "1",
+    "--spec-draft-batch-n",
+    "7",
+    "--prefill-itl-target-ms",
+    "140",
+    "--prefill-itl-min-chunk",
+    "64",
+    "--prefill-itl-decode-prio",
+    "1",
+    "--load-mode",
+    "mmap+mlock",
+    "--reasoning-budget",
+    "512"
+  ],
+  "load_s": 2.805,
+  "loaded_snapshot": {
+    "ts": 1797989695.237,
+    "runtime_status": "active",
+    "vram_total_mib": 16304.0,
+    "vram_used_mib": 14214.89,
+    "vram_free_mib": 2089.11,
+    "gtt_used_mib": 37.09,
+    "junction_c": 54.0,
+    "power_w": 27.0,
+    "ram_avail_mib": 27407.24,
+    "swap_used_mib": 919.95,
+    "proc_rss_mib": 3485.88
+  },
+  "swap_after_load_mib": 919.95,
+  "proc_rlimit_memlock": [
+    "Max locked memory         8388608              8388608              bytes"
+  ],
+  "swap_after_mib": 919.95,
+  "swap_delta_mib": 0.0,
+  "telemetry": {
+    "n_samples": 13,
+    "abort_reason": null,
+    "vram_used_max_mib": 14376.03,
+    "vram_free_min_mib": 1927.97,
+    "gtt_used_max_mib": 37.09,
+    "ram_avail_min_mib": 27128.58,
+    "swap_used_min_mib": 919.95,
+    "swap_used_max_mib": 919.95,
+    "swap_delta_mib": 0.0,
+    "proc_rss_max_mib": 13416.42,
+    "junction_max_c": 74.0,
+    "power_mean_w": 120.08,
+    "power_max_w": 220.0,
+    "last_runtime_status": "active"
+  },
+  "post_idle": {
+    "ts": 1797989699.061,
+    "runtime_status": "active",
+    "vram_total_mib": 16304.0,
+    "vram_used_mib": 57.14,
+    "vram_free_mib": 16246.86,
+    "gtt_used_mib": 14.78,
+    "junction_c": 67.0,
+    "power_w": 142.0,
+    "ram_avail_mib": 27935.01,
+    "swap_used_mib": 919.95,
+    "proc_rss_mib": null
+  },
+  "mlock_log_lines": [
+    "0.01.227.623 W warning: failed to mlock 3417255936-byte buffer (after previously locking 0 bytes): Cannot allocate memory",
+    "Try increasing RLIMIT_MEMLOCK ('ulimit -l' as root)."
+  ],
+  "mlock_warning_count": 1,
+  "mlock_warnings": [
+    "0.01.227.623 W warning: failed to mlock 3417255936-byte buffer (after previously locking 0 bytes): Cannot allocate memory"
+  ]
+}

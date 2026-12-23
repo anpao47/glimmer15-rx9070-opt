@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 19:11:24 -0500
+Subject: [PATCH 24/31] ggml-hip: replace Q2_K ones WMMAs with dp4a+shfl and
+ hoist IQ2_S/IQ2_XS metadata
+
+---
+ ggml/src/ggml-cuda/mmq-few.cu | 51 ++++++++++++++++++++++++++---------
+ 1 file changed, 38 insertions(+), 13 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 9e4d2c5..5448d26 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -1412,13 +1412,17 @@ template <bool half>
+ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_iq2_s(const char * x, const int4 * y, float (&sum)[8]) {
+     const block_iq2_s * bx = (const block_iq2_s *) x;
+     const float d = 0.125f * __half2float(bx->d);
++    const uint32_t qh0 = (uint32_t) get_int_b2(bx->qh, 0);
++    const uint32_t qh1 = (uint32_t) get_int_b2(bx->qh, 1);
++    const uint32_t sc0 = (uint32_t) get_int_b2(bx->scales, 0);
++    const uint32_t sc1 = (uint32_t) get_int_b2(bx->scales, 1);
+ 
+     float sum_d[8] = {0.0f};
+     const int h = threadIdx.x / 16;
+ #pragma unroll
+     for (int s = 0; s < 8; ++s) {
+-        const int qh = bx->qh[s];
+-        const uint8_t ls = bx->scales[s];
++        const uint32_t qh = (((s < 4 ? qh0 : qh1) >> (8*(s & 3))) & 0xFFu);
++        const uint32_t ls = (((s < 4 ? sc0 : sc1) >> (8*(s & 3))) & 0xFFu);
+         const int sc_lo = 2*(ls & 0x0F) + 1;
+         const int sc_hi = 2*(ls >> 4) + 1;
+ 
+@@ -1544,15 +1548,23 @@ template <bool half>
+ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_q2_K(const char * x, const int4 * y, float (&sum)[8]) {
+     const block_q2_K * bx = (const block_q2_K *) x;
+     const float2 dm = __half22float2(bx->dm);
++    const uint32_t sc_all[4] = {
++        (uint32_t) get_int_b2(bx->scales, 0),
++        (uint32_t) get_int_b2(bx->scales, 1),
++        (uint32_t) get_int_b2(bx->scales, 2),
++        (uint32_t) get_int_b2(bx->scales, 3),
++    };
+ 
+     float sum_d[8] = {0.0f};
+     float sum_m[8] = {0.0f};
+     const int h = threadIdx.x / 16;
+ 
+-    int ones[MMQ_FEW_WMMA_NE];
++    [[maybe_unused]] int ones[MMQ_FEW_WMMA_NE];
++    if constexpr (MMQ_FEW_WMMA_NE != 2) {
+ #pragma unroll
+-    for (int i = 0; i < MMQ_FEW_WMMA_NE; ++i) {
+-        ones[i] = 0x01010101;
++        for (int i = 0; i < MMQ_FEW_WMMA_NE; ++i) {
++            ones[i] = 0x01010101;
++        }
+     }
+ 
+ #pragma unroll 1
+@@ -1581,12 +1593,11 @@ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_q2_K(const char * x,
+                 b_lo[i] = (qs_lo[i] >> (2*j)) & 0x03030303;
+                 b_hi[i] = (qs_hi[i] >> (2*j)) & 0x03030303;
+             }
+-            const uint8_t scm_lo = bx->scales[2*s + 0];
+-            const uint8_t scm_hi = bx->scales[2*s + 1];
+-            const int sc_lo = scm_lo & 0x0F;
+-            const int m_lo  = scm_lo >> 4;
+-            const int sc_hi = scm_hi & 0x0F;
+-            const int m_hi  = scm_hi >> 4;
++            const uint32_t scm_pair = (sc_all[s/2] >> (16*(s & 1))) & 0xFFFFu;
++            const int sc_lo = int(scm_pair & 0x0Fu);
++            const int m_lo  = int((scm_pair >> 4) & 0x0Fu);
++            const int sc_hi = int((scm_pair >> 8) & 0x0Fu);
++            const int m_hi  = int((scm_pair >> 12) & 0x0Fu);
+ 
+             const mmq_few_wmma_y yf = mmq_few_wmma_load_y<half>(y, s);
+             {
+@@ -1599,7 +1610,19 @@ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_q2_K(const char * x,
+                     sum_d[v] += mmq_few_wmma_get_d<MMQ_Q8_1_DS_LAYOUT_D4>(yf, v) * float(C_lo.x[v]*sc_lo + C_hi.x[v]*sc_hi);
+                 }
+             }
+-            {
++            if constexpr (MMQ_FEW_WMMA_NE == 2) {
++                int s_lo_m = ggml_cuda_dp4a(yf.qs[0][0], 0x01010101, ggml_cuda_dp4a(yf.qs[0][1], 0x01010101, 0));
++                int s_hi_m = ggml_cuda_dp4a(yf.qs[1][0], 0x01010101, ggml_cuda_dp4a(yf.qs[1][1], 0x01010101, 0));
++                s_lo_m += __shfl_xor_sync(uint64_t(0xffffffffu), s_lo_m, 16, WARP_SIZE);
++                s_hi_m += __shfl_xor_sync(uint64_t(0xffffffffu), s_hi_m, 16, WARP_SIZE);
++                const int col0 = 8*h;
++#pragma unroll
++                for (int v = 0; v < mmq_few_wmma_nv<half>(); ++v) {
++                    const int ysum_lo = __shfl_sync(uint64_t(0xffffffffu), s_lo_m, col0 + v, WARP_SIZE);
++                    const int ysum_hi = __shfl_sync(uint64_t(0xffffffffu), s_hi_m, col0 + v, WARP_SIZE);
++                    sum_m[v] += mmq_few_wmma_get_d<MMQ_Q8_1_DS_LAYOUT_D4>(yf, v) * float(ysum_lo*m_lo + ysum_hi*m_hi);
++                }
++            } else {
+                 mmq_few_tile_c C_lo;
+                 mmq_few_wmma(C_lo, yf.qs[0], ones);
+                 mmq_few_tile_c C_hi;
+@@ -1664,12 +1687,14 @@ template <bool half>
+ static __device__ __forceinline__ void mmq_few_wmma_vec_dot_iq2_xs(const char * x, const int4 * y, float (&sum)[8]) {
+     const block_iq2_xs * bx = (const block_iq2_xs *) x;
+     const float d = 0.125f * __half2float(bx->d);
++    const uint32_t sc0 = (uint32_t) get_int_b2(bx->scales, 0);
++    const uint32_t sc1 = (uint32_t) get_int_b2(bx->scales, 1);
+ 
+     float sum_d[8] = {0.0f};
+     const int h = threadIdx.x / 16;
+ #pragma unroll
+     for (int s = 0; s < 8; ++s) {
+-        const uint8_t ls = bx->scales[s];
++        const uint32_t ls = (((s < 4 ? sc0 : sc1) >> (8*(s & 3))) & 0xFFu);
+         const int sc_lo = 2*(ls & 0x0F) + 1;
+         const int sc_hi = 2*(ls >> 4) + 1;
+ 

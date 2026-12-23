@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 19:31:12 -0500
+Subject: [PATCH 27/31] ggml-hip: hoist dA scale loads out of j0 loop in RDNA4
+ MMQ vec_dot
+
+---
+ ggml/src/ggml-cuda/mmq-vec-dot.cuh | 19 ++++++++++++++-----
+ 1 file changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/ggml/src/ggml-cuda/mmq-vec-dot.cuh b/ggml/src/ggml-cuda/mmq-vec-dot.cuh
+index fb63c5a..77e4162 100644
+--- a/ggml/src/ggml-cuda/mmq-vec-dot.cuh
++++ b/ggml/src/ggml-cuda/mmq-vec-dot.cuh
+@@ -167,9 +167,15 @@ static __device__ __forceinline__ void ggml_cuda_mmq_vec_dot_q8_0_q8_1(
+         const int k0 = k00 + k01;
+ 
+         tile_A A[ntx];
++        float dA[ntx][tile_C::ne];
+ #pragma unroll
+         for (int n = 0; n < ntx; ++n) {
+             load_ldmatrix(A[n], x_qs + (i0 + n*tile_A::I)*sram_stride + k0, sram_stride);
++#pragma unroll
++            for (int l = 0; l < tile_C::ne; ++l) {
++                const int i = i0 + n*tile_A::I + tile_C::get_i(l);
++                dA[n][l] = x_df[i*sram_stride + k0/QI8_0];
++            }
+         }
+ 
+ #pragma unroll
+@@ -192,9 +198,7 @@ static __device__ __forceinline__ void ggml_cuda_mmq_vec_dot_q8_0_q8_1(
+ 
+ #pragma unroll
+                 for (int l = 0; l < tile_C::ne; ++l) {
+-                    const int i = i0 + n*tile_A::I + tile_C::get_i(l);
+-                    const float dA = x_df[i*sram_stride + k0/QI8_0];
+-                    sum[(j0/tile_C::J + n)*tile_C::ne + l] += C.x[l]*dA*dB;
++                    sum[(j0/tile_C::J + n)*tile_C::ne + l] += C.x[l]*dA[n][l]*dB;
+                 }
+             }
+         }
+@@ -556,9 +560,15 @@ template <ggml_type type, int J, bool fallback, ggml_prec prec_src1> static __de
+         const int k0 = k00 + k01;
+ 
+         tile_A A[ntx];
++        float dA[ntx][tile_C::ne];
+ #pragma unroll
+         for (int n = 0; n < ntx; ++n) {
+             load_ldmatrix(A[n], x_qs + (i0 + n*tile_A::I)*sram_stride + k0, sram_stride);
++#pragma unroll
++            for (int l = 0; l < tile_C::ne; ++l) {
++                const int i = i0 + n*tile_C::I + tile_C::get_i(l);
++                dA[n][l] = x_df[i*sram_stride + k0/4];
++            }
+         }
+ 
+ #pragma unroll
+@@ -576,8 +586,7 @@ template <ggml_type type, int J, bool fallback, ggml_prec prec_src1> static __de
+ 
+ #pragma unroll
+                 for (int l = 0; l < tile_C::ne; ++l) {
+-                    const int i = i0 + n*tile_C::I + tile_C::get_i(l);
+-                    sum[(j0/tile_C::J + n)*tile_C::ne + l] += C.x[l] * x_df[i*sram_stride + k0/4] * dB;
++                    sum[(j0/tile_C::J + n)*tile_C::ne + l] += C.x[l] * dA[n][l] * dB;
+                 }
+             }
+         }

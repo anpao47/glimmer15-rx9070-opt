@@ -1,0 +1,190 @@
+{
+  "model": "IQ3_S",
+  "workload": "DFlash-2 n=96",
+  "total_ms": 1263.05,
+  "total_calls": 48208,
+  "buckets": {
+    "wmma_single": {
+      "ms": 427.06,
+      "calls": 8155,
+      "pct": 33.81
+    },
+    "wmma_swiglu": {
+      "ms": 371.87,
+      "calls": 1293,
+      "pct": 29.44
+    },
+    "mul_mat_q_prefill": {
+      "ms": 191.59,
+      "calls": 844,
+      "pct": 15.17
+    },
+    "mmvq_other": {
+      "ms": 113.49,
+      "calls": 1824,
+      "pct": 8.99
+    },
+    "flash_attn": {
+      "ms": 37.62,
+      "calls": 3370,
+      "pct": 2.98
+    },
+    "other": {
+      "ms": 35.76,
+      "calls": 10321,
+      "pct": 2.83
+    },
+    "mmvq_mixed_swiglu": {
+      "ms": 30.02,
+      "calls": 143,
+      "pct": 2.38
+    },
+    "rms_norm": {
+      "ms": 29.41,
+      "calls": 10105,
+      "pct": 2.33
+    },
+    "quantize_mmq_few_q8_1": {
+      "ms": 11.25,
+      "calls": 5441,
+      "pct": 0.89
+    },
+    "fwht": {
+      "ms": 10.3,
+      "calls": 6240,
+      "pct": 0.82
+    },
+    "top_k": {
+      "ms": 2.69,
+      "calls": 50,
+      "pct": 0.21
+    },
+    "quantize_mmq_q8_1": {
+      "ms": 1.99,
+      "calls": 422,
+      "pct": 0.16
+    }
+  },
+  "top20": [
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)21, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 893,
+      "ms": 76.3,
+      "avg_us": 85.4
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)21, (ggml_type)18>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 253,
+      "ms": 69.11,
+      "avg_us": 273.1
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)18, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 912,
+      "ms": 57.44,
+      "avg_us": 63.0
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)23, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 304,
+      "ms": 56.94,
+      "avg_us": 187.3
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)11, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 608,
+      "ms": 41.68,
+      "avg_us": 68.5
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)21, (ggml_type)21>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 138,
+      "ms": 39.92,
+      "avg_us": 289.3
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)12, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 798,
+      "ms": 39.66,
+      "avg_us": 49.7
+    },
+    {
+      "name": "void mul_mat_q<(ggml_type)21, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c",
+      "calls": 78,
+      "ms": 39.66,
+      "avg_us": 508.4
+    },
+    {
+      "name": "void mul_mat_q<(ggml_type)18, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c",
+      "calls": 80,
+      "ms": 34.39,
+      "avg_us": 429.9
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)12, (ggml_type)12>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 120,
+      "ms": 33.94,
+      "avg_us": 282.9
+    },
+    {
+      "name": "void flash_attn_ext_f16<128, 128, 8, 8, false, false, false, false, (ggml_type)1, (ggml_type)1>(HIP_vector_type<float, 2",
+      "calls": 1300,
+      "ms": 26.01,
+      "avg_us": 20.0
+    },
+    {
+      "name": "void mul_mat_q<(ggml_type)11, 80, false, (ggml_prec)30, false, false, (mmq_iter_order)0>(char const*, char const*, int c",
+      "calls": 44,
+      "ms": 24.62,
+      "avg_us": 559.5
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)18, (ggml_type)18>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 92,
+      "ms": 24.26,
+      "avg_us": 263.7
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)22, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 494,
+      "ms": 23.91,
+      "avg_us": 48.4
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)10, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 285,
+      "ms": 20.87,
+      "avg_us": 73.2
+    },
+    {
+      "name": "void mul_mat_q_few_wmma<(ggml_type)17, false>(char const*, HIP_vector_type<int, 4u> const*, float*, int, int, int, long,",
+      "calls": 285,
+      "ms": 17.61,
+      "avg_us": 61.8
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)11, (ggml_type)10>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 46,
+      "ms": 16.62,
+      "avg_us": 361.4
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)10, (ggml_type)18>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 46,
+      "ms": 16.49,
+      "avg_us": 358.5
+    },
+    {
+      "name": "void mul_mat_q_few_wmma_swiglu<(ggml_type)21, (ggml_type)10>(char const*, char const*, HIP_vector_type<int, 4u> const*, ",
+      "calls": 46,
+      "ms": 15.86,
+      "avg_us": 344.8
+    },
+    {
+      "name": "void mul_mat_vec_q<(ggml_type)21, 4, false, false, false>(void const*, void const*, int const*, ggml_cuda_mm_fusion_args",
+      "calls": 159,
+      "ms": 15.84,
+      "avg_us": 99.6
+    }
+  ]
+}

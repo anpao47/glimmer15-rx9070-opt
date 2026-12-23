@@ -1,0 +1,51 @@
+{
+  "pass": false,
+  "summary": {
+    "wmma_single": {
+      "count": 32,
+      "spills": 0,
+      "min_vgpr": 120,
+      "max_vgpr": 166,
+      "avg_vgpr": 133.0
+    },
+    "wmma_swiglu": {
+      "count": 43,
+      "spills": 2,
+      "min_vgpr": 236,
+      "max_vgpr": 256,
+      "avg_vgpr": 239.4
+    },
+    "mmvq_mixed_swiglu": {
+      "count": 163,
+      "spills": 0,
+      "min_vgpr": 42,
+      "max_vgpr": 145,
+      "avg_vgpr": 82.0
+    },
+    "mmvq_pair": {
+      "count": 4,
+      "spills": 0,
+      "min_vgpr": 15,
+      "max_vgpr": 57,
+      "avg_vgpr": 37.0
+    }
+  },
+  "spills": [
+    {
+      "cat": "wmma_swiglu",
+      "name": "_ZL25mul_mat_q_few_wmma_swigluIL9ggml_type42ELS0_22EEvPKcS2_PK15HIP_vector_typeIiLj4EEPfiiilliilliilli",
+      "vgpr": 256,
+      "vspill": 55,
+      "sspill": 0,
+      "priv": 224
+    },
+    {
+      "cat": "wmma_swiglu",
+      "name": "_ZL25mul_mat_q_few_wmma_swigluIL9ggml_type42ELS0_21EEvPKcS2_PK15HIP_vector_typeIiLj4EEPfiiilliilliilli",
+      "vgpr": 256,
+      "vspill": 55,
+      "sspill": 0,
+      "priv": 224
+    }
+  ]
+}

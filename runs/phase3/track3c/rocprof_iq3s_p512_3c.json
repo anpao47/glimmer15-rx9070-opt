@@ -1,0 +1,120 @@
+{
+  "head": "6c979d7",
+  "model": "IQ3_S",
+  "workload": "llama-bench -p 512 -n 0 -r 2",
+  "total_ms": 1165.92,
+  "base_total_ms": 1187.63,
+  "total_calls": 3628,
+  "agg_buckets": {
+    "mul_mat_q_total": {
+      "ms": 1063.18,
+      "calls": 1233,
+      "pct": 91.19
+    },
+    "glu_elem": {
+      "ms": 28.81,
+      "calls": 156,
+      "pct": 2.47
+    },
+    "rms_norm": {
+      "ms": 26.64,
+      "calls": 942,
+      "pct": 2.28
+    },
+    "flash_attn": {
+      "ms": 20.99,
+      "calls": 156,
+      "pct": 1.8
+    },
+    "quantize_mmq_q8_1": {
+      "ms": 16.72,
+      "calls": 627,
+      "pct": 1.43
+    },
+    "other": {
+      "ms": 9.58,
+      "calls": 514,
+      "pct": 0.82
+    }
+  },
+  "mmq_by_type_J": {
+    "mmq_t21_J128": {
+      "ms": 326.81,
+      "calls": 234,
+      "pct": 28.03,
+      "base_ms": 319.18
+    },
+    "mmq_t18_J128": {
+      "ms": 280.09,
+      "calls": 240,
+      "pct": 24.02,
+      "base_ms": 275.41
+    },
+    "mmq_t11_J128": {
+      "ms": 167.02,
+      "calls": 132,
+      "pct": 14.32,
+      "base_ms": 199.04
+    },
+    "mmq_t10_J128": {
+      "ms": 71.73,
+      "calls": 69,
+      "pct": 6.15,
+      "base_ms": 77.86
+    },
+    "mmq_t22_J128": {
+      "ms": 71.15,
+      "calls": 96,
+      "pct": 6.1,
+      "base_ms": 70.15
+    },
+    "mmq_t17_J128": {
+      "ms": 39.65,
+      "calls": 48,
+      "pct": 3.4,
+      "base_ms": 39.06
+    },
+    "mmq_t8_J128": {
+      "ms": 28.24,
+      "calls": 312,
+      "pct": 2.42,
+      "base_ms": 28.33
+    },
+    "mmq_t16_J128": {
+      "ms": 25.5,
+      "calls": 24,
+      "pct": 2.19,
+      "base_ms": 25.01
+    },
+    "mmq_t23_J128": {
+      "ms": 23.39,
+      "calls": 45,
+      "pct": 2.01,
+      "base_ms": 23.16
+    },
+    "mmq_t12_J128": {
+      "ms": 12.19,
+      "calls": 18,
+      "pct": 1.05,
+      "base_ms": 12.04
+    },
+    "mmq_t29_J128": {
+      "ms": 9.07,
+      "calls": 6,
+      "pct": 0.78,
+      "base_ms": 8.92
+    },
+    "mmq_t19_J128": {
+      "ms": 7.17,
+      "calls": 6,
+      "pct": 0.61,
+      "base_ms": 7.04
+    },
+    "mmq_t42_J128": {
+      "ms": 1.16,
+      "calls": 3,
+      "pct": 0.1,
+      "base_ms": 1.15
+    }
+  }
+}

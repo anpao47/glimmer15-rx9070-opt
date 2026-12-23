@@ -1,0 +1,21 @@
+{
+  "head": "6c979d7",
+  "track3d_a_backward_dp": {
+    "decision": "NO-GO (reverted)",
+    "best_temp": "1.0",
+    "best_mean_tps": 132.46,
+    "greedy_mean_tps": 132.12,
+    "delta_pct": 0.26,
+    "threshold_pct": 1.5
+  },
+  "track3d_b_tree_verify": {
+    "decision": "DEFERRED (requires --kv-unified + auto_fkvr + server_batch + DFlash-2 dev_features refactor)",
+    "selector_top_k": 16,
+    "n_verify_steps": 659,
+    "mean_accepted_per_step": 3.716,
+    "early_rank2_p1_lt_080_pct_of_steps": 21.4,
+    "early_rank2_all_pct_of_steps": 26.25,
+    "truncation_loss_per_step_at_10": 0.423,
+    "kv_unified_constraint": "Live config uses --parallel 2 with kv_unified=false (n_stream=2, no free scratch seq_id); enabling --kv-unified also enables cparams.auto_fkvr=true in src/llama-context.cpp:424."
+  }
+}

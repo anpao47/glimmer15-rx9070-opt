@@ -1,0 +1,55 @@
+{
+  "release": "phase3_opt3_rc1",
+  "head": "6c979d7",
+  "binary": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase3_opt3_rc1/bin/libggml-hip.so.1.3.0",
+  "embedded_elfs": 164,
+  "total_kernels_raw": 351282,
+  "total_audited": 580,
+  "spills_count": 0,
+  "pass": true,
+  "summary": {
+    "wmma_single": {
+      "count": 32,
+      "spills": 0,
+      "min_vgpr": 105,
+      "max_vgpr": 166
+    },
+    "wmma_swiglu": {
+      "count": 43,
+      "spills": 0,
+      "min_vgpr": 130,
+      "max_vgpr": 255
+    },
+    "wmma_qkv": {
+      "count": 24,
+      "spills": 0,
+      "min_vgpr": 187,
+      "max_vgpr": 228
+    },
+    "wmma_pair": {
+      "count": 2,
+      "spills": 0,
+      "min_vgpr": 150,
+      "max_vgpr": 150
+    },
+    "mmvq_mixed_swiglu": {
+      "count": 163,
+      "spills": 0,
+      "min_vgpr": 42,
+      "max_vgpr": 145
+    },
+    "mmvq_pair": {
+      "count": 4,
+      "spills": 0,
+      "min_vgpr": 15,
+      "max_vgpr": 57
+    },
+    "mmq_glimmer": {
+      "count": 312,
+      "spills": 0,
+      "min_vgpr": 87,
+      "max_vgpr": 255
+    }
+  },
+  "spills": []
+}

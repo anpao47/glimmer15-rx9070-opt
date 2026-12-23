@@ -1,0 +1,341 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Tue, 22 Dec 2026 19:15:25 -0500
+Subject: [PATCH 25/31] ggml-hip: fuse sibling attn_q+k+v and Q8_0 k+v in RDNA4
+ mul_mat_q_few_wmma
+
+---
+ ggml/src/ggml-cuda/fusion.cu   |  31 ++++
+ ggml/src/ggml-cuda/mmq-few.cu  | 263 +++++++++++++++++++++++++++++++++
+ ggml/src/ggml-cuda/mmq-few.cuh |   5 +
+ 3 files changed, 299 insertions(+)
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 8d6de40..08f20f6 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2660,6 +2660,37 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+         return fused_node_count - 1;
+     }
+ 
++    // Track 3B.3: Sibling RDNA4 WMMA Q+K+V triple (or Q8_0 K+V pair) — placed after GLU & ADD fusions.
++    if (i + 2 < cgraph->n_nodes &&
++        cgraph->nodes[i]->op == GGML_OP_MUL_MAT &&
++        cgraph->nodes[i + 1]->op == GGML_OP_MUL_MAT &&
++        cgraph->nodes[i + 2]->op == GGML_OP_MUL_MAT &&
++        ggml_cuda_should_fuse_mmq_few_wmma_qkv(cgraph->nodes[i], cgraph->nodes[i + 1], cgraph->nodes[i + 2], ggml_cuda_info().devices[cuda_ctx->device].cc)) {
++        const bool next_is_glu = (i + 3 < cgraph->n_nodes && cgraph->nodes[i + 3]->op == GGML_OP_GLU);
++        int out_nodes[3] = { i, i + 1, i + 2 };
++        if (!next_is_glu &&
++            ggml_cuda_check_fusion_memory_ranges(cgraph, i, 3, out_nodes, 3, cgraph->nodes[i]->src[1]) &&
++            !ggml_cuda_tensors_overlap(cgraph->nodes[i], cgraph->nodes[i + 1]) &&
++            !ggml_cuda_tensors_overlap(cgraph->nodes[i], cgraph->nodes[i + 2]) &&
++            !ggml_cuda_tensors_overlap(cgraph->nodes[i + 1], cgraph->nodes[i + 2])) {
++            ggml_cuda_mul_mat_q_few_wmma_qkv(*cuda_ctx, cgraph->nodes[i], cgraph->nodes[i + 1], cgraph->nodes[i + 2]);
++            return 2;
++        }
++    }
++    if (i + 1 < cgraph->n_nodes &&
++        cgraph->nodes[i]->op == GGML_OP_MUL_MAT &&
++        cgraph->nodes[i + 1]->op == GGML_OP_MUL_MAT &&
++        ggml_cuda_should_fuse_mmq_few_wmma_pair(cgraph->nodes[i], cgraph->nodes[i + 1], ggml_cuda_info().devices[cuda_ctx->device].cc)) {
++        const bool next_is_glu = (i + 2 < cgraph->n_nodes && cgraph->nodes[i + 2]->op == GGML_OP_GLU);
++        int out_nodes[2] = { i, i + 1 };
++        if (!next_is_glu &&
++            ggml_cuda_check_fusion_memory_ranges(cgraph, i, 2, out_nodes, 2, cgraph->nodes[i]->src[1]) &&
++            !ggml_cuda_tensors_overlap(cgraph->nodes[i], cgraph->nodes[i + 1])) {
++            ggml_cuda_mul_mat_q_few_wmma_pair(*cuda_ctx, cgraph->nodes[i], cgraph->nodes[i + 1]);
++            return 1;
++        }
++    }
++
+     // Sibling same-type MMVQ pair (e.g. Q8_0 attn_k + attn_v) — placed after GLU & ADD fusions.
+     if (i + 1 < cgraph->n_nodes &&
+         cgraph->nodes[i]->op == GGML_OP_MUL_MAT &&
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 5448d26..474ee73 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -2725,6 +2725,269 @@ void ggml_cuda_mul_mat_q_few_wmma_swiglu(ggml_backend_cuda_context & ctx, const
+     GGML_ABORT("unsupported (up, gate) pair for fused mul_mat_q_few_wmma_swiglu");
+ }
+ 
++
++// -----------------------------------------------------------------------------
++// Track 3B.3: Sibling attn_q + attn_k + attn_v (and Q8_0 attn_k + attn_v pair)
++// fusion for RDNA 4 WMMA (ncols in [5, 16]). Eliminates 2x launches and keeps
++// all 56 CUs saturated across 256+16+16 = 288 blocks.
++// -----------------------------------------------------------------------------
++#define MMQ_FEW_WMMA_QKV_Q_TYPES(X) \
++    X(IQ3_S) X(IQ3_XXS) X(IQ2_S) X(IQ2_XS) X(IQ2_XXS) X(Q3_K) X(Q2_K) X(IQ4_XS) X(IQ1_M) X(IQ1_S) X(Q2_0) X(Q8_0)
++
++template <ggml_type type_q, bool half>
++__launch_bounds__(MMQ_FEW_WMMA_NWARPS*WARP_SIZE, 1)
++static __global__ void mul_mat_q_few_wmma_qkv(
++        const char * x_q, const char * x_k, const char * x_v, const int4 * y_ptr,
++        float * dst_q, float * dst_k, float * dst_v,
++        const int nunits, const int nb_q, const int nb_k,
++        const int nrows_q, const int nrows_k, const int nrows_v, const int ncols_dst,
++        const int64_t stride_row_q, const int64_t stride_row_k, const int64_t stride_row_v,
++        const int stride_col_q, const int stride_col_k, const int stride_col_v) {
++#if defined(AMD_WMMA_AVAILABLE)
++    constexpr int nwarps    = MMQ_FEW_WMMA_NWARPS;
++    constexpr int warp_size = WARP_SIZE;
++    constexpr int unit_size_q8 = mmq_few_wmma_unit_size(GGML_TYPE_Q8_0);
++    extern __shared__ float buf_sum_mmq_few_wmma_qkv[];
++
++    const int bx = int(blockIdx.x);
++    const int is_q = (bx < nb_q);
++    const int is_k = (!is_q && bx < nb_q + nb_k);
++    const int local_bx = is_q ? bx : (is_k ? (bx - nb_q) : (bx - nb_q - nb_k));
++    const int row0  = local_bx * MMQ_FEW_NROWS;
++    const int nrows = is_q ? nrows_q : (is_k ? nrows_k : nrows_v);
++    const int64_t stride_row = is_q ? stride_row_q : (is_k ? stride_row_k : stride_row_v);
++    const int stride_col_dst = is_q ? stride_col_q : (is_k ? stride_col_k : stride_col_v);
++    const char * x  = is_q ? x_q : (is_k ? x_k : x_v);
++    float * dst     = is_q ? dst_q : (is_k ? dst_k : dst_v);
++
++    const int4 * GGML_CUDA_RESTRICT y = y_ptr;
++    const char * xr = x + int64_t(min(row0 + int(threadIdx.x) % 16, nrows - 1))*stride_row;
++
++    float sum[8] = {0.0f};
++    if (is_q) {
++        constexpr int unit_size_q = mmq_few_wmma_unit_size(type_q);
++        for (int iu = threadIdx.y; iu < nunits; iu += nwarps) {
++            mmq_few_wmma_vec_dot<type_q, half>(xr + int64_t(iu)*unit_size_q, y + int64_t(iu)*MMQ_FEW_WMMA_Q8_1_INT4, sum);
++        }
++    } else {
++        for (int iu = threadIdx.y; iu < nunits; iu += nwarps) {
++            mmq_few_wmma_vec_dot<GGML_TYPE_Q8_0, half>(xr + int64_t(iu)*unit_size_q8, y + int64_t(iu)*MMQ_FEW_WMMA_Q8_1_INT4, sum);
++        }
++    }
++
++    float * buf_sum = buf_sum_mmq_few_wmma_qkv;
++    if (threadIdx.y > 0) {
++#pragma unroll
++        for (int v = 0; v < 8; ++v) {
++            buf_sum[((threadIdx.y - 1)*8 + v)*warp_size + threadIdx.x] = sum[v];
++        }
++    }
++    __syncthreads();
++    if (threadIdx.y > 0) {
++        return;
++    }
++#pragma unroll
++    for (int w = 0; w < nwarps - 1; ++w) {
++#pragma unroll
++        for (int v = 0; v < 8; ++v) {
++            sum[v] += buf_sum[(w*8 + v)*warp_size + threadIdx.x];
++        }
++    }
++
++    const int i = row0 + mmq_few_tile_c::get_j(0);
++#pragma unroll
++    for (int v = 0; v < mmq_few_wmma_nv<half>(); ++v) {
++        const int j = mmq_few_tile_c::get_i(v);
++        if (i < nrows && j < ncols_dst) {
++            dst[int64_t(j)*stride_col_dst + i] = sum[v];
++        }
++    }
++#else
++    GGML_UNUSED_VARS(x_q, x_k, x_v, y_ptr, dst_q, dst_k, dst_v, nunits, nb_q, nb_k,
++        nrows_q, nrows_k, nrows_v, ncols_dst, stride_row_q, stride_row_k, stride_row_v,
++        stride_col_q, stride_col_k, stride_col_v);
++    NO_DEVICE_CODE;
++#endif
++}
++
++template <bool half>
++__launch_bounds__(MMQ_FEW_WMMA_NWARPS*WARP_SIZE, 1)
++static __global__ void mul_mat_q_few_wmma_pair_q8_0(
++        const char * x_a, const char * x_b, const int4 * y_ptr,
++        float * dst_a, float * dst_b,
++        const int nunits, const int nb_a,
++        const int nrows_a, const int nrows_b, const int ncols_dst,
++        const int64_t stride_row_a, const int64_t stride_row_b,
++        const int stride_col_a, const int stride_col_b) {
++#if defined(AMD_WMMA_AVAILABLE)
++    constexpr int nwarps    = MMQ_FEW_WMMA_NWARPS;
++    constexpr int warp_size = WARP_SIZE;
++    constexpr int unit_size = mmq_few_wmma_unit_size(GGML_TYPE_Q8_0);
++    extern __shared__ float buf_sum_mmq_few_wmma_pair[];
++
++    const bool is_b = int(blockIdx.x) >= nb_a;
++    const int row0  = (is_b ? (int(blockIdx.x) - nb_a) : int(blockIdx.x)) * MMQ_FEW_NROWS;
++    const int nrows = is_b ? nrows_b : nrows_a;
++    const int64_t stride_row = is_b ? stride_row_b : stride_row_a;
++    const int stride_col_dst = is_b ? stride_col_b : stride_col_a;
++    const char * x  = is_b ? x_b : x_a;
++    float * dst     = is_b ? dst_b : dst_a;
++
++    const char * xr = x + int64_t(min(row0 + int(threadIdx.x) % 16, nrows - 1))*stride_row;
++    float sum[8] = {0.0f};
++    for (int iu = threadIdx.y; iu < nunits; iu += nwarps) {
++        mmq_few_wmma_vec_dot<GGML_TYPE_Q8_0, half>(xr + int64_t(iu)*unit_size, y_ptr + int64_t(iu)*MMQ_FEW_WMMA_Q8_1_INT4, sum);
++    }
++
++    float * buf_sum = buf_sum_mmq_few_wmma_pair;
++    if (threadIdx.y > 0) {
++#pragma unroll
++        for (int v = 0; v < 8; ++v) {
++            buf_sum[((threadIdx.y - 1)*8 + v)*warp_size + threadIdx.x] = sum[v];
++        }
++    }
++    __syncthreads();
++    if (threadIdx.y > 0) {
++        return;
++    }
++#pragma unroll
++    for (int w = 0; w < nwarps - 1; ++w) {
++#pragma unroll
++        for (int v = 0; v < 8; ++v) {
++            sum[v] += buf_sum[(w*8 + v)*warp_size + threadIdx.x];
++        }
++    }
++
++    const int i = row0 + mmq_few_tile_c::get_j(0);
++#pragma unroll
++    for (int v = 0; v < mmq_few_wmma_nv<half>(); ++v) {
++        const int j = mmq_few_tile_c::get_i(v);
++        if (i < nrows && j < ncols_dst) {
++            dst[int64_t(j)*stride_col_dst + i] = sum[v];
++        }
++    }
++#else
++    GGML_UNUSED_VARS(x_a, x_b, y_ptr, dst_a, dst_b, nunits, nb_a, nrows_a, nrows_b, ncols_dst,
++        stride_row_a, stride_row_b, stride_col_a, stride_col_b);
++    NO_DEVICE_CODE;
++#endif
++}
++
++static bool mmq_few_wmma_q_type_supported(ggml_type t) {
++#define CASE_QT(T) if (t == GGML_TYPE_##T) return true;
++    MMQ_FEW_WMMA_QKV_Q_TYPES(CASE_QT)
++#undef CASE_QT
++    return false;
++}
++
++static bool mmq_few_wmma_sibling_ok(const ggml_tensor * node, const ggml_tensor * y, int cc) {
++    if (node->op != GGML_OP_MUL_MAT || node->src[1] != y) return false;
++    const ggml_tensor * x = node->src[0];
++    if (x->ne[2] != 1 || x->ne[3] != 1 || node->ne[2] != 1 || node->ne[3] != 1) return false;
++    if (x->nb[0] != ggml_type_size(x->type) || node->type != GGML_TYPE_F32 || !ggml_is_contiguous(node)) return false;
++    if (ggml_get_op_params_i32(node, 1) != GGML_HINT_NONE || ggml_get_src_scale(node, 0)) return false;
++    if (x->ne[0] < 8*QK_K || x->ne[0] % QK_K != 0) return false;
++    const int aln = mmq_few_wmma_unaligned(x->type) ? 2 : 16;
++    if (!ggml_cuda_is_aligned(x, aln)) return false;
++    const int min_nc = mmq_few_wmma_ncols_range(x->type, cc).x;
++    return min_nc > 0 && y->ne[1] >= min_nc && y->ne[1] <= MMQ_FEW_WMMA_NCOLS;
++}
++
++bool ggml_cuda_should_fuse_mmq_few_wmma_qkv(const ggml_tensor * q, const ggml_tensor * k, const ggml_tensor * v, int cc) {
++    static const bool disabled = getenv("GGML_CUDA_DISABLE_MMQ_FEW_QKV") != nullptr;
++    if (disabled || !mmq_few_use_wmma(cc)) return false;
++    if (q->op != GGML_OP_MUL_MAT || k->op != GGML_OP_MUL_MAT || v->op != GGML_OP_MUL_MAT) return false;
++    const ggml_tensor * y = q->src[1];
++    if (y->ne[2] != 1 || y->ne[3] != 1 || y->nb[0] != ggml_type_size(y->type)) return false;
++    if (y->type != GGML_TYPE_F32 && y->type != GGML_TYPE_BF16) return false;
++    if (!ggml_cuda_is_aligned(y, 16)) return false;
++    if (k->src[0]->type != GGML_TYPE_Q8_0 || v->src[0]->type != GGML_TYPE_Q8_0) return false;
++    if (!mmq_few_wmma_q_type_supported(q->src[0]->type)) return false;
++    if (k->src[0]->ne[0] != q->src[0]->ne[0] || v->src[0]->ne[0] != q->src[0]->ne[0]) return false;
++    return mmq_few_wmma_sibling_ok(q, y, cc) && mmq_few_wmma_sibling_ok(k, y, cc) && mmq_few_wmma_sibling_ok(v, y, cc);
++}
++
++template <ggml_type type_q>
++static void launch_mul_mat_q_few_wmma_qkv(const ggml_tensor * q, const ggml_tensor * k, const ggml_tensor * v, const int4 * src1_q, cudaStream_t stream) {
++    const ggml_tensor * xq = q->src[0], * xk = k->src[0], * xv = v->src[0];
++    const int nunits = int(xq->ne[0] / QK_K);
++    const int nb_q = int((xq->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS);
++    const int nb_k = int((xk->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS);
++    const int nb_v = int((xv->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS);
++    const dim3 block_nums(nb_q + nb_k + nb_v, 1, 1);
++    const dim3 block_dims(WARP_SIZE, MMQ_FEW_WMMA_NWARPS, 1);
++    const ggml_cuda_kernel_launch_params params(block_nums, block_dims, MMQ_FEW_WMMA_NBYTES_SHARED, stream);
++    if (q->src[1]->ne[1] <= MMQ_FEW_WMMA_NCOLS/2) {
++        ggml_cuda_kernel_launch(mul_mat_q_few_wmma_qkv<type_q, true>, params,
++            (const char *) xq->data, (const char *) xk->data, (const char *) xv->data, src1_q,
++            (float *) q->data, (float *) k->data, (float *) v->data,
++            nunits, nb_q, nb_k, (int) xq->ne[1], (int) xk->ne[1], (int) xv->ne[1], (int) q->ne[1],
++            (int64_t) xq->nb[1], (int64_t) xk->nb[1], (int64_t) xv->nb[1],
++            int(q->nb[1]/sizeof(float)), int(k->nb[1]/sizeof(float)), int(v->nb[1]/sizeof(float)));
++    } else {
++        ggml_cuda_kernel_launch(mul_mat_q_few_wmma_qkv<type_q, false>, params,
++            (const char *) xq->data, (const char *) xk->data, (const char *) xv->data, src1_q,
++            (float *) q->data, (float *) k->data, (float *) v->data,
++            nunits, nb_q, nb_k, (int) xq->ne[1], (int) xk->ne[1], (int) xv->ne[1], (int) q->ne[1],
++            (int64_t) xq->nb[1], (int64_t) xk->nb[1], (int64_t) xv->nb[1],
++            int(q->nb[1]/sizeof(float)), int(k->nb[1]/sizeof(float)), int(v->nb[1]/sizeof(float)));
++    }
++}
++
++void ggml_cuda_mul_mat_q_few_wmma_qkv(ggml_backend_cuda_context & ctx, const ggml_tensor * q, const ggml_tensor * k, const ggml_tensor * v) {
++    cudaStream_t stream = ctx.stream();
++    const ggml_tensor * y = q->src[1];
++    const int nunits = int(q->src[0]->ne[0] / QK_K);
++    ggml_cuda_pool_alloc<int4> src1_q_tmp(ctx.pool());
++    const int4 * src1_q = mmq_few_wmma_get_src1_q(ctx, y, MMQ_Q8_1_DS_LAYOUT_D4, nunits, src1_q_tmp, stream);
++#define CASE_QKV(T) if (q->src[0]->type == GGML_TYPE_##T) { launch_mul_mat_q_few_wmma_qkv<GGML_TYPE_##T>(q, k, v, src1_q, stream); return; }
++    MMQ_FEW_WMMA_QKV_Q_TYPES(CASE_QKV)
++#undef CASE_QKV
++    GGML_ABORT("unsupported Q type for mul_mat_q_few_wmma_qkv");
++}
++
++bool ggml_cuda_should_fuse_mmq_few_wmma_pair(const ggml_tensor * a, const ggml_tensor * b, int cc) {
++    static const bool disabled = getenv("GGML_CUDA_DISABLE_MMQ_FEW_QKV") != nullptr;
++    if (disabled || !mmq_few_use_wmma(cc)) return false;
++    if (a->op != GGML_OP_MUL_MAT || b->op != GGML_OP_MUL_MAT) return false;
++    const ggml_tensor * y = a->src[1];
++    if (y->ne[2] != 1 || y->ne[3] != 1 || y->nb[0] != ggml_type_size(y->type)) return false;
++    if (y->type != GGML_TYPE_F32 && y->type != GGML_TYPE_BF16) return false;
++    if (!ggml_cuda_is_aligned(y, 16)) return false;
++    if (a->src[0]->type != GGML_TYPE_Q8_0 || b->src[0]->type != GGML_TYPE_Q8_0) return false;
++    if (a->src[0]->ne[0] != b->src[0]->ne[0]) return false;
++    return mmq_few_wmma_sibling_ok(a, y, cc) && mmq_few_wmma_sibling_ok(b, y, cc);
++}
++
++void ggml_cuda_mul_mat_q_few_wmma_pair(ggml_backend_cuda_context & ctx, const ggml_tensor * a, const ggml_tensor * b) {
++    cudaStream_t stream = ctx.stream();
++    const ggml_tensor * y = a->src[1];
++    const ggml_tensor * xa = a->src[0], * xb = b->src[0];
++    const int nunits = int(xa->ne[0] / QK_K);
++    ggml_cuda_pool_alloc<int4> src1_q_tmp(ctx.pool());
++    const int4 * src1_q = mmq_few_wmma_get_src1_q(ctx, y, MMQ_Q8_1_DS_LAYOUT_D4, nunits, src1_q_tmp, stream);
++    const int nb_a = int((xa->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS);
++    const int nb_b = int((xb->ne[1] + MMQ_FEW_NROWS - 1) / MMQ_FEW_NROWS);
++    const dim3 block_nums(nb_a + nb_b, 1, 1);
++    const dim3 block_dims(WARP_SIZE, MMQ_FEW_WMMA_NWARPS, 1);
++    const ggml_cuda_kernel_launch_params params(block_nums, block_dims, MMQ_FEW_WMMA_NBYTES_SHARED, stream);
++    if (y->ne[1] <= MMQ_FEW_WMMA_NCOLS/2) {
++        ggml_cuda_kernel_launch(mul_mat_q_few_wmma_pair_q8_0<true>, params,
++            (const char *) xa->data, (const char *) xb->data, src1_q,
++            (float *) a->data, (float *) b->data,
++            nunits, nb_a, (int) xa->ne[1], (int) xb->ne[1], (int) a->ne[1],
++            (int64_t) xa->nb[1], (int64_t) xb->nb[1],
++            int(a->nb[1]/sizeof(float)), int(b->nb[1]/sizeof(float)));
++    } else {
++        ggml_cuda_kernel_launch(mul_mat_q_few_wmma_pair_q8_0<false>, params,
++            (const char *) xa->data, (const char *) xb->data, src1_q,
++            (float *) a->data, (float *) b->data,
++            nunits, nb_a, (int) xa->ne[1], (int) xb->ne[1], (int) a->ne[1],
++            (int64_t) xa->nb[1], (int64_t) xb->nb[1],
++            int(a->nb[1]/sizeof(float)), int(b->nb[1]/sizeof(float)));
++    }
++}
++
+ // Min. number of src1 columns (MUL_MAT_ID: tokens) for the few-row MMQ, 0 if it is not used for this type, GPU and row length.
+ // fp4: NVFP4 with 4-bit src1 (only when requested, see mmq_few_use_fp4).
+ static int ggml_cuda_mmq_few_min_ncols(const ggml_type type, const int cc, const int64_t ne00, const bool has_ids, const bool fp4) {
+diff --git a/ggml/src/ggml-cuda/mmq-few.cuh b/ggml/src/ggml-cuda/mmq-few.cuh
+index 987ed0b..00a910b 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cuh
++++ b/ggml/src/ggml-cuda/mmq-few.cuh
+@@ -14,3 +14,8 @@ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor
+ bool ggml_cuda_mmq_few_wmma_swiglu_supported(ggml_type type_up, ggml_type type_gate);
+ bool ggml_cuda_should_fuse_mmq_few_wmma_swiglu(const ggml_tensor * up, const ggml_tensor * gate, const ggml_tensor * glu, int cc);
+ void ggml_cuda_mul_mat_q_few_wmma_swiglu(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu);
++
++bool ggml_cuda_should_fuse_mmq_few_wmma_qkv(const ggml_tensor * q, const ggml_tensor * k, const ggml_tensor * v, int cc);
++void ggml_cuda_mul_mat_q_few_wmma_qkv(ggml_backend_cuda_context & ctx, const ggml_tensor * q, const ggml_tensor * k, const ggml_tensor * v);
++bool ggml_cuda_should_fuse_mmq_few_wmma_pair(const ggml_tensor * a, const ggml_tensor * b, int cc);
++void ggml_cuda_mul_mat_q_few_wmma_pair(ggml_backend_cuda_context & ctx, const ggml_tensor * a, const ggml_tensor * b);

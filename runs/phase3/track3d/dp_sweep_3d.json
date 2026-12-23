@@ -1,0 +1,122 @@
+{
+  "0": {
+    "mean_tps": 132.12,
+    "workloads": {
+      "code_gen": 87.49,
+      "code_edit": 80.38,
+      "reason_low": 132.98,
+      "reason_med": 98.73,
+      "json_structured": 261.01
+    },
+    "accept_pct": {
+      "code_gen": 19.35,
+      "code_edit": 17.62,
+      "reason_low": 32.97,
+      "reason_med": 22.9,
+      "json_structured": 73.93
+    },
+    "sha": {
+      "code_gen": "6f677f9b32640071",
+      "code_edit": "8439539d9ff456a9",
+      "reason_low": "1fe248939bef7537",
+      "reason_med": "c1cea0dbf0d0c7ae",
+      "json_structured": "3488dab2b8540297"
+    }
+  },
+  "0.5": {
+    "mean_tps": 132.19,
+    "workloads": {
+      "code_gen": 85.34,
+      "code_edit": 80.21,
+      "reason_low": 134.55,
+      "reason_med": 99.77,
+      "json_structured": 261.06
+    },
+    "accept_pct": {
+      "code_gen": 18.76,
+      "code_edit": 17.62,
+      "reason_low": 33.52,
+      "reason_med": 23.29,
+      "json_structured": 73.93
+    },
+    "sha": {
+      "code_gen": "6f677f9b32640071",
+      "code_edit": "8439539d9ff456a9",
+      "reason_low": "1fe248939bef7537",
+      "reason_med": "c1cea0dbf0d0c7ae",
+      "json_structured": "3488dab2b8540297"
+    }
+  },
+  "1.0": {
+    "mean_tps": 132.46,
+    "workloads": {
+      "code_gen": 87.32,
+      "code_edit": 81.17,
+      "reason_low": 132.75,
+      "reason_med": 99.85,
+      "json_structured": 261.23
+    },
+    "accept_pct": {
+      "code_gen": 19.35,
+      "code_edit": 17.9,
+      "reason_low": 32.97,
+      "reason_med": 23.29,
+      "json_structured": 73.93
+    },
+    "sha": {
+      "code_gen": "6f677f9b32640071",
+      "code_edit": "8439539d9ff456a9",
+      "reason_low": "1fe248939bef7537",
+      "reason_med": "c1cea0dbf0d0c7ae",
+      "json_structured": "3488dab2b8540297"
+    }
+  },
+  "1.5": {
+    "mean_tps": 131.86,
+    "workloads": {
+      "code_gen": 85.41,
+      "code_edit": 78.93,
+      "reason_low": 134.71,
+      "reason_med": 99.0,
+      "json_structured": 261.27
+    },
+    "accept_pct": {
+      "code_gen": 18.76,
+      "code_edit": 17.21,
+      "reason_low": 33.52,
+      "reason_med": 23.03,
+      "json_structured": 73.82
+    },
+    "sha": {
+      "code_gen": "6f677f9b32640071",
+      "code_edit": "8439539d9ff456a9",
+      "reason_low": "1fe248939bef7537",
+      "reason_med": "c1cea0dbf0d0c7ae",
+      "json_structured": "3488dab2b8540297"
+    }
+  },
+  "2.0": {
+    "mean_tps": 132.01,
+    "workloads": {
+      "code_gen": 85.98,
+      "code_edit": 77.18,
+      "reason_low": 138.2,
+      "reason_med": 97.3,
+      "json_structured": 261.39
+    },
+    "accept_pct": {
+      "code_gen": 18.95,
+      "code_edit": 16.69,
+      "reason_low": 34.65,
+      "reason_med": 22.52,
+      "json_structured": 73.82
+    },
+    "sha": {
+      "code_gen": "6f677f9b32640071",
+      "code_edit": "8439539d9ff456a9",
+      "reason_low": "1fe248939bef7537",
+      "reason_med": "c1cea0dbf0d0c7ae",
+      "json_structured": "3488dab2b8540297"
+    }
+  }
+}

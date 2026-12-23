@@ -1,0 +1,31 @@
+{
+  "model": "IQ3_S",
+  "compute_type": "f16_auto",
+  "results": {
+    "64": {
+      "mmq_tps": 861.95,
+      "hipblas_tps": 326.37,
+      "delta_pct": -62.14
+    },
+    "128": {
+      "mmq_tps": 1051.19,
+      "hipblas_tps": 524.98,
+      "delta_pct": -50.06
+    },
+    "256": {
+      "mmq_tps": 1178.38,
+      "hipblas_tps": 866.18,
+      "delta_pct": -26.49
+    },
+    "512": {
+      "mmq_tps": 1256.68,
+      "hipblas_tps": 1066.43,
+      "delta_pct": -15.14
+    },
+    "2048": {
+      "mmq_tps": 1239.76,
+      "hipblas_tps": 1053.94,
+      "delta_pct": -14.99
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "pass": true,
+  "summary": {
+    "wmma_single": {
+      "count": 32,
+      "spills": 0,
+      "min_vgpr": 105,
+      "max_vgpr": 166,
+      "avg_vgpr": 128.3
+    },
+    "wmma_swiglu": {
+      "count": 43,
+      "spills": 0,
+      "min_vgpr": 130,
+      "max_vgpr": 255,
+      "avg_vgpr": 164.3
+    },
+    "mmvq_mixed_swiglu": {
+      "count": 163,
+      "spills": 0,
+      "min_vgpr": 42,
+      "max_vgpr": 145,
+      "avg_vgpr": 82.0
+    },
+    "mmvq_pair": {
+      "count": 4,
+      "spills": 0,
+      "min_vgpr": 15,
+      "max_vgpr": 57,
+      "avg_vgpr": 37.0
+    }
+  },
+  "spills": []
+}
