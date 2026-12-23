@@ -5,7 +5,7 @@ umask 077
 PORT="${PORT:?PORT must be provided by llama-swap}"
 root="$HOME/.gemini/antigravity/scratch/glimmer15-baki-opt"
 rocm_lib="$HOME/.gemini/antigravity/scratch/inkling2-baki-starter-kit/toolchain/rocm-10.3.0a20261126/lib"
-rel="$root/releases/phase3_opt3_rc1"
+rel="$root/releases/phase4_opt4_rc1"
 weights="$root/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf"
 draft="$root/models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
 model="glimmer-1.5-30b"
@@ -43,13 +43,15 @@ trap 'exit 0' TERM INT
 "$bin" -m "$weights" --alias "$model" \
   --host 127.0.0.1 --port "$PORT" \
   --no-webui --no-webui-mcp-proxy \
-  -np 3 -c 196608 -ngl 99 -fa on \
+  -np 3 -c 196608 --kv-unified -ngl 99 -fa on \
   --device ROCm0 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 --jinja \
   --reasoning-format auto --reasoning-budget 3072 \
   --reasoning-budget-message $'\nOkay, I have thought enough. Let me give my final answer clearly now.' \
   --model-draft "$draft" -ngld 99 --spec-type draft-dflash \
   --spec-draft-device ROCm0 --spec-draft-n-max 15 \
   --spec-draft-batch-slots 1 --spec-draft-batch-n 7 \
+  --spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 \
+  --spec-dflash-tree-max-depth 4 \
   --load-mode mmap+mlock \
   --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 \
   --prefill-itl-decode-prio 1 9>&- &
