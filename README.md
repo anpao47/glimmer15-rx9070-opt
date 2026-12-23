@@ -2,15 +2,29 @@
 
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**, **`glimmer15-opt4-rc1`**)
-- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase4_opt4_rc1/`** (**`GSQ-RCO IQ3_S`**, **`3×64K` unified** `-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0`, `--spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4`, `--spec-draft-batch-slots 1 --spec-draft-batch-n 7`, `--load-mode mmap+mlock` with **`0` `mlock` warnings live**, `--prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1`, `--reasoning-budget 3072`) alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). Live smoke: `math 148.7`, `tool_call 187.3`, `code_gen 179.6 tok/s`, `1,372.11 MiB` free VRAM, `0.00 MiB` swap Δ. `releases/phase3_opt3_rc1/`, `phase2_opt2_rc1/`, and `phase1_opt1_rc1/` are preserved as rollbacks (`.bak.phase3/.phase2/.phase1`).
-- **Phase 5 Handoff (Adaptive Fork Gate + Sampling Tree + RDNA 4 `fattn-tile` `kv_rows`):** [`handoff/phase5-hip-opt5-handoff/`](handoff/phase5-hip-opt5-handoff/) ([`PHASE5_HANDOFF.md`](handoff/phase5-hip-opt5-handoff/PHASE5_HANDOFF.md) · [`GOAL_PHASE5_PROMPT.md`](handoff/phase5-hip-opt5-handoff/GOAL_PHASE5_PROMPT.md) · [`state_phase5.json`](handoff/phase5-hip-opt5-handoff/state_phase5.json))
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**, **`glimmer15-opt4-rc1`**, **`glimmer15-opt5-rc1`**)
+- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase4_opt4_rc1/`** (untouched during Phase 5; **unapplied** promotion diff to `phase5_opt5_rc1` in [`handoff/PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md)) — **`GSQ-RCO IQ3_S`**, **`3×64K` unified** `-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0`, `--spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4`, `--spec-draft-batch-slots 1 --spec-draft-batch-n 7`, `--load-mode mmap+mlock` (**`0` `mlock` warnings live**), `140/64/decode-prio=1`, `--reasoning-budget 3072` alongside `inkling-2-mini` (`ttl: 600`). Rollbacks `phase3_opt3_rc1/`, `phase2_opt2_rc1/`, and `phase1_opt1_rc1/` preserved.
+- **Phase 5 Certified Report (Adaptive Fork Gate + Sampling Tree Verify):** [`handoff/PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md) · [`runs/phase5/MANIFEST.json`](runs/phase5/MANIFEST.json) · [`runs/phase5/track5c/track5c_summary.json`](runs/phase5/track5c/track5c_summary.json)
 - **Phase 4 Certified Report (`--kv-unified` + 2-Branch `DFlash-2` Tree Verify):** [`handoff/PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md) · [`runs/phase4/MANIFEST.json`](runs/phase4/MANIFEST.json) · [`runs/phase4/track4b/track4b_summary.json`](runs/phase4/track4b/track4b_summary.json) · [`runs/phase4/track4a/tree_sweep_summary.json`](runs/phase4/track4a/tree_sweep_summary.json)
 - **Phase 3 Certified Report (`IQ3_S` `2×64K` & `3×64K`):** [`handoff/PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md) · [`runs/phase3/MANIFEST.json`](runs/phase3/MANIFEST.json) · `Magnitude QAD IQ3_XXS` eval: [`runs/phase3/mag_qad_eval/`](runs/phase3/mag_qad_eval/)
 - **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
-- **Patch Series:** [`patches/0001..0032`](patches/) (`git am` verified exact tree `b9877e7d55a421c1692a4e2bbf62f2a90b1525f0` on `llama.cpp` `471dec17aa`)
+- **Patch Series:** [`patches/0001..0034`](patches/) (`git am` verified exact tree `1c28423499e592c1773bbf81750b2f181f1230c6` on `llama.cpp` `471dec17aa`)
 - **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
+
+## Certified Phase 5 Highlights (`glimmer15-opt5-rc1`, `3×64K` `--kv-unified` + `ewma_cap=10.0` + `tree_sampling=1`)
+
+All **5 certification gates PASS** (`268/268` audited kernels / `0` spills / `0 B` private, `test-backend-ops` `10,565/10,565` incl. `FLASH_ATTN_EXT` + `test-chat` + `7/7` middleware, counterbalanced `A-B-B-A` vs immutable `phase4_opt4_rc1`, `96K`+`112K` burst needles `6/6`, `triple_48k_stress` `3/3`, 60-min guarded soak `162` cycles / `0` errors / `378/378` passkeys / `27,592` forks (`24.5%` `b1_wins`) / `-10.41 MiB` VRAM drift / `86.0°C` max, `34` patches `git am`-verified exact).
+
+| Metric (`IQ3_S`, `3×64K` unified) | Phase 4 (`phase4_opt4_rc1`) | **Phase 5 (`phase5_opt5_rc1`)** | Δ |
+|---|---:|---:|---:|
+| **`DFlash-2` 5-Workload `A-B-B-A` Mean** | `140.48 tok/s` | **`149.26 tok/s`** *(5/5 self-det)* | **`+6.25%`** |
+| `reason_low` / `reason_med` (`temp=0.6`) | `138.44` / `86.22 tok/s` | **`146.03` / `114.59 tok/s`** | **`+5.48%` / `+32.90%`** |
+| `json_structured` (`ewma_cap=10.0`) | `266.40 tok/s` | **`274.32 tok/s`** | **`+2.97%`** |
+| `IQ3_XXS` `2×64K` `A-B-B-A` Mean | `147.01 tok/s` | **`152.58 tok/s`** *(json `+11.95%`)* | **`+3.78%`** |
+| `dual_16k sum_tg` / S1 ITL max (p95) | `95.43` / `131.22 ms` | **`111.10 tok/s` / `143.12 ms` (`112.25`)** | **`+16.4%` sum_tg** |
+| `quality60` (20/20/20, `budget=3072`) | `58/60 @ 179.26 tok/s` | **`58/60 @ 181.39 tok/s`** *(18/20/20)* | **`+2.13 tok/s`** |
+| **60-Min Soak Tree Forks / `dual_itl_max`** | `21,361` (`22.5%`) / `194.95 ms` | **`27,592` (`24.5%`) / `175.63 ms`** | **`+29.2%` forks / `-19.3 ms`** |
 
 ## Certified Phase 4 Highlights (`glimmer15-opt4-rc1`, `3×64K` `--kv-unified` + `tree_075`, `q8_0/q8_0`)
 

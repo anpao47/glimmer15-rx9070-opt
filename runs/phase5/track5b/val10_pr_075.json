@@ -1,0 +1,202 @@
+{
+  "det": {
+    "reason_low": [
+      false,
+      "fbf2a27031f330b4",
+      "92de602ccf97fbe4"
+    ],
+    "reason_med": [
+      false,
+      "3654d0c67606634d",
+      "b22cb254f10432d7"
+    ]
+  },
+  "trials": {
+    "reason_low": [
+      {
+        "seed": 1,
+        "tg": 156.64225460418461,
+        "pred": 529,
+        "acc": 455,
+        "dn": 1010,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 2,
+        "tg": 127.58891538655892,
+        "pred": 558,
+        "acc": 461,
+        "dn": 1272,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 3,
+        "tg": 151.21831675243968,
+        "pred": 428,
+        "acc": 365,
+        "dn": 810,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 4,
+        "tg": 132.59739081657779,
+        "pred": 574,
+        "acc": 479,
+        "dn": 1281,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 5,
+        "tg": 139.2752759702942,
+        "pred": 476,
+        "acc": 400,
+        "dn": 985,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 6,
+        "tg": 166.31044130131647,
+        "pred": 412,
+        "acc": 358,
+        "dn": 714,
+        "ok": true,
+        "fin": "stop"
+      },
+      {
+        "seed": 7,
+        "tg": 141.06957073556396,
+        "pred": 633,
+        "acc": 535,
+        "dn": 1281,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 8,
+        "tg": 133.51886313609813,
+        "pred": 530,
+        "acc": 443,
+        "dn": 1149,
+        "ok": false,
+        "fin": "stop"
+      },
+      {
+        "seed": 9,
+        "tg": 169.17882131792393,
+        "pred": 487,
+        "acc": 424,
+        "dn": 857,
+        "ok": true,
+        "fin": "stop"
+      },
+      {
+        "seed": 10,
+        "tg": 153.75787461016094,
+        "pred": 527,
+        "acc": 452,
+        "dn": 981,
+        "ok": true,
+        "fin": "stop"
+      }
+    ],
+    "reason_med": [
+      {
+        "seed": 1,
+        "tg": 119.40687349384513,
+        "pred": 1024,
+        "acc": 836,
+        "dn": 2318,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 2,
+        "tg": 116.03465023776327,
+        "pred": 1024,
+        "acc": 831,
+        "dn": 2402,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 3,
+        "tg": 111.1469891225885,
+        "pred": 1024,
+        "acc": 822,
+        "dn": 2500,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 4,
+        "tg": 111.65441833341536,
+        "pred": 1024,
+        "acc": 823,
+        "dn": 2498,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 5,
+        "tg": 111.13661688622575,
+        "pred": 1024,
+        "acc": 822,
+        "dn": 2459,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 6,
+        "tg": 115.05682153674749,
+        "pred": 1024,
+        "acc": 829,
+        "dn": 2419,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 7,
+        "tg": 105.39629005059021,
+        "pred": 1024,
+        "acc": 811,
+        "dn": 2634,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 8,
+        "tg": 116.9190426490495,
+        "pred": 1024,
+        "acc": 832,
+        "dn": 2424,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 9,
+        "tg": 113.36383407789991,
+        "pred": 1024,
+        "acc": 826,
+        "dn": 2463,
+        "ok": false,
+        "fin": "length"
+      },
+      {
+        "seed": 10,
+        "tg": 111.38395158685113,
+        "pred": 1024,
+        "acc": 823,
+        "dn": 2518,
+        "ok": false,
+        "fin": "length"
+      }
+    ]
+  },
+  "forks": 1834,
+  "b1_wins": 300
+}

@@ -1,0 +1,464 @@
+From 0162c991b6711823612a019c53daa7784280ec18 Mon Sep 17 00:00:00 2001
+From: glimmer15-baki-opt <glimmer15-baki-opt@local>
+Date: Wed, 23 Dec 2026 12:55:25 -0500
+Subject: [PATCH 34/34] speculative: enable 2-branch DFlash-2 tree verify for
+ temp > 0 (match & residual rejection)
+
+---
+ common/arg.cpp                  |  10 ++
+ common/common.h                 |   1 +
+ common/sampling.cpp             | 168 ++++++++++++++++++++++++++++++++
+ common/sampling.h               |  16 +++
+ common/speculative.cpp          |  65 +++++++++++-
+ common/speculative.h            |   2 +
+ tools/server/server-context.cpp |  51 +++++++++-
+ 7 files changed, 307 insertions(+), 6 deletions(-)
+
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 17ed181..72648a5 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -4501,6 +4501,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.speculative.draft.dflash_tree_ewma_cap = v;
+         }
+     ).set_spec().set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_SPEC_DFLASH_TREE_EWMA_CAP"));
++    add_opt(common_arg(
++        {"--spec-dflash-tree-sampling"}, "N",
++        string_format("enable 2-branch draft-dflash2 tree verify for temp > 0 (0 = greedy only, 1 = enabled, default: %d)", (int) params.speculative.draft.dflash_tree_sampling),
++        [](common_params & params, int value) {
++            if (value != 0 && value != 1) {
++                throw std::invalid_argument("spec-dflash-tree-sampling must be 0 or 1");
++            }
++            params.speculative.draft.dflash_tree_sampling = value != 0;
++        }
++    ).set_spec().set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_SPEC_DFLASH_TREE_SAMPLING"));
+     add_opt(common_arg(
+         {"--spec-draft-n-min"}, "N",
+         string_format("minimum number of draft tokens to use for speculative decoding (default: %d)", params.speculative.draft.n_min),
+diff --git a/common/common.h b/common/common.h
+index 53d1684..649ddda 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -360,6 +360,7 @@ struct common_params_speculative_draft {
+     int32_t dflash_tree_max_depth  = 4;    // max fork position m in [0, max_depth) along Branch 0
+     float   dflash_tree_min_p2     = 0.0f; // minimum rank-2 softmax probability required to fork (0 = off)
+     float   dflash_tree_ewma_cap   = 0.0f; // skip tree fork when slot EWMA accepted tokens exceeds cap (0 = off)
++    bool    dflash_tree_sampling   = true; // enable 2-branch tree verify when temp > 0 (exact match or residual rejection)
+ 
+     float p_split = 0.1f; // speculative decoding split probability
+     float p_min   = 0.0f; // minimum speculative decoding probability (greedy)
+diff --git a/common/sampling.cpp b/common/sampling.cpp
+index 078bfd9..be85730 100644
+--- a/common/sampling.cpp
++++ b/common/sampling.cpp
+@@ -847,6 +847,174 @@ std::vector<llama_token> common_sampler_sample_and_accept_n_rejection(struct com
+     return result;
+ }
+ 
++std::vector<llama_token> common_sampler_sample_and_accept_tree_rejection(
++        struct common_sampler * gsmpl,
++        struct llama_context  * ctx,
++        const std::vector<int> & idxs_b0,
++        const llama_tokens     & draft_b0,
++        const std::vector<std::vector<llama_token_data>> & draft_b0_q,
++        int32_t                  m_fork,
++        const std::vector<int> & idxs_b1,
++        const llama_tokens     & draft_b1,
++        const std::vector<std::vector<llama_token_data>> & draft_b1_q,
++        bool                   & b1_won,
++        size_t                 & n_b1_acc,
++        std::vector<int32_t>   & win_idxs,
++        bool grammar_first) {
++    GGML_ASSERT(idxs_b0.size()    == draft_b0.size() + 1);
++    GGML_ASSERT(draft_b0_q.size() == draft_b0.size());
++    GGML_ASSERT(m_fork >= 0 && (size_t) m_fork < draft_b0.size());
++    GGML_ASSERT(!draft_b1.empty() && idxs_b1.size() == draft_b1.size());
++    GGML_ASSERT(draft_b1_q.size() == draft_b1.size());
++
++    const llama_vocab * vocab = llama_model_get_vocab(llama_get_model(ctx));
++    std::vector<llama_token> accepted;
++    accepted.reserve(std::max(draft_b0.size(), (size_t) m_fork + draft_b1.size()) + 1);
++
++    win_idxs.clear();
++    win_idxs.push_back(idxs_b0[0]);
++    b1_won = false;
++    n_b1_acc = 0;
++
++    std::uniform_real_distribution<float> uni(0.0f, 1.0f);
++    std::vector<llama_token_data> residual;
++    std::vector<llama_token_data> cand;
++
++    auto reject_step = [&](int idx, llama_token tok_draft, const std::vector<llama_token_data> & q, llama_token & tok_out) -> bool {
++        const llama_token id_tgt = common_sampler_sample(gsmpl, ctx, idx, grammar_first);
++        const auto * cur_p = common_sampler_get_candidates(gsmpl, true);
++
++        const bool masked = !grammar_first && grammar_should_apply(gsmpl);
++        if (masked) {
++            cand.assign(cur_p->data, cur_p->data + cur_p->size);
++            llama_token_data_array arr = { cand.data(), cand.size(), -1, false };
++            llama_sampler_apply(gsmpl->grmr, &arr);
++        }
++
++        auto p_raw = [&](size_t k) {
++            return masked && cand[k].logit == -INFINITY ? 0.0f : cur_p->data[k].p;
++        };
++
++        float p_sum = 0.0f;
++        if (masked) {
++            for (size_t k = 0; k < cur_p->size; ++k) {
++                p_sum += p_raw(k);
++            }
++        }
++        const float p_norm = masked && p_sum > 0.0f ? 1.0f / p_sum : 1.0f;
++        auto p_of = [&](size_t k) {
++            return p_raw(k) * p_norm;
++        };
++
++        const float q_x = prob_of(q.data(), q.size(), tok_draft);
++        float p_x = 0.0f;
++        for (size_t k = 0; k < cur_p->size; ++k) {
++            if (cur_p->data[k].id == tok_draft) {
++                p_x = p_of(k);
++                break;
++            }
++        }
++
++        if (q_x > 0.0f && (p_x >= q_x || uni(gsmpl->rng) < p_x / q_x)) {
++            tok_out = tok_draft;
++            return true;
++        }
++
++        residual.clear();
++        float sum = 0.0f;
++        for (size_t k = 0; k < cur_p->size; ++k) {
++            const float r = p_of(k) - prob_of(q.data(), q.size(), cur_p->data[k].id);
++            if (r > 0.0f) {
++                residual.push_back({ cur_p->data[k].id, 0.0f, r });
++                sum += r;
++            }
++        }
++
++        llama_token id = id_tgt;
++        if (sum > 0.0f) {
++            float u = uni(gsmpl->rng) * sum;
++            id = residual.back().id;
++            for (const auto & e : residual) {
++                u -= e.p;
++                if (u <= 0.0f) {
++                    id = e.id;
++                    break;
++                }
++            }
++        }
++        tok_out = id;
++        return false;
++    };
++
++    bool stopped = false;
++    // 1. shared prefix [0..m_fork-1]
++    for (int32_t j = 0; j < m_fork; ++j) {
++        llama_token id = LLAMA_TOKEN_NULL;
++        const bool ok = reject_step(idxs_b0[j], draft_b0[j], draft_b0_q[j], id);
++        common_sampler_accept(gsmpl, id, true);
++        accepted.push_back(id);
++        if (!ok || llama_vocab_is_eog(vocab, id)) {
++            stopped = true;
++            break;
++        }
++        win_idxs.push_back(idxs_b0[j + 1]);
++    }
++
++    // 2. fork node m_fork (marginal distribution is exactly p for every token)
++    if (!stopped) {
++        llama_token id = LLAMA_TOKEN_NULL;
++        const bool ok_b0 = reject_step(idxs_b0[m_fork], draft_b0[m_fork], draft_b0_q[m_fork], id);
++        common_sampler_accept(gsmpl, id, true);
++        accepted.push_back(id);
++        if (ok_b0) {
++            win_idxs.push_back(idxs_b0[m_fork + 1]);
++            if (!llama_vocab_is_eog(vocab, id)) {
++                size_t j = (size_t) m_fork + 1;
++                for (; j < draft_b0.size(); ++j) {
++                    llama_token id2 = LLAMA_TOKEN_NULL;
++                    const bool ok2 = reject_step(idxs_b0[j], draft_b0[j], draft_b0_q[j], id2);
++                    common_sampler_accept(gsmpl, id2, true);
++                    accepted.push_back(id2);
++                    if (!ok2 || (llama_vocab_is_eog(vocab, id2) && j + 1 < draft_b0.size())) {
++                        break;
++                    }
++                    win_idxs.push_back(idxs_b0[j + 1]);
++                }
++                if (j == draft_b0.size()) {
++                    const llama_token id2 = common_sampler_sample(gsmpl, ctx, idxs_b0[j], grammar_first);
++                    common_sampler_accept(gsmpl, id2, true);
++                    accepted.push_back(id2);
++                }
++            }
++        } else if (id == draft_b1[0]) {
++            b1_won = true;
++            n_b1_acc = 1;
++            win_idxs.push_back(idxs_b1[0]);
++            if (!llama_vocab_is_eog(vocab, id)) {
++                size_t k = 1;
++                for (; k < draft_b1.size(); ++k) {
++                    llama_token id2 = LLAMA_TOKEN_NULL;
++                    const bool ok2 = reject_step(idxs_b1[k - 1], draft_b1[k], draft_b1_q[k], id2);
++                    common_sampler_accept(gsmpl, id2, true);
++                    accepted.push_back(id2);
++                    if (!ok2 || (llama_vocab_is_eog(vocab, id2) && k + 1 < draft_b1.size())) {
++                        break;
++                    }
++                    n_b1_acc++;
++                    win_idxs.push_back(idxs_b1[k]);
++                }
++                if (k == draft_b1.size()) {
++                    const llama_token id2 = common_sampler_sample(gsmpl, ctx, idxs_b1[k - 1], grammar_first);
++                    common_sampler_accept(gsmpl, id2, true);
++                    accepted.push_back(id2);
++                }
++            }
++        }
++    }
++
++    return accepted;
++}
++
+ std::vector<llama_token> common_sampler_sample_and_accept_n(struct common_sampler * gsmpl, struct llama_context * ctx, const llama_tokens & draft, bool grammar_first) {
+     std::vector<int> idxs(draft.size() + 1);
+     for (size_t i = 0; i < idxs.size(); ++i) {
+diff --git a/common/sampling.h b/common/sampling.h
+index f19bd27..7f9c19e 100644
+--- a/common/sampling.h
++++ b/common/sampling.h
+@@ -88,6 +88,22 @@ std::vector<llama_token> common_sampler_sample_and_accept_n(struct common_sample
+ // as above, but verifies by rejection sampling; draft_q holds the draft's candidates per token
+ std::vector<llama_token> common_sampler_sample_and_accept_n_rejection(struct common_sampler * gsmpl, struct llama_context * ctx, const std::vector<int> & idxs, const llama_tokens & draft, const std::vector<std::vector<llama_token_data>> & draft_q, bool grammar_first = false);
+ 
++// 2-branch speculative tree verification with exact residual rejection sampling at m_fork
++std::vector<llama_token> common_sampler_sample_and_accept_tree_rejection(
++        struct common_sampler * gsmpl,
++        struct llama_context  * ctx,
++        const std::vector<int> & idxs_b0,
++        const llama_tokens     & draft_b0,
++        const std::vector<std::vector<llama_token_data>> & draft_b0_q,
++        int32_t                  m_fork,
++        const std::vector<int> & idxs_b1,
++        const llama_tokens     & draft_b1,
++        const std::vector<std::vector<llama_token_data>> & draft_b1_q,
++        bool                   & b1_won,
++        size_t                 & n_b1_acc,
++        std::vector<int32_t>   & win_idxs,
++        bool grammar_first = false);
++
+ // assume idxs == [ 0, 1, 2, ..., draft.size() ]
+ std::vector<llama_token> common_sampler_sample_and_accept_n(struct common_sampler * gsmpl, struct llama_context * ctx, const llama_tokens & draft, bool grammar_first = false);
+ 
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index af748f7..c7e0c9f 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1878,11 +1878,12 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+         lookup_indices.resize(n_seq);
+         dflash2_acc_ewma.assign(n_seq, 0.0f);
+         dflash2_acc_steps.assign(n_seq, 0);
+-        LOG_INF("%s: dflash2 lookup_min=%d lookup_max=%d batch_slots=%d batch_n=%d tree_p1=%.2f tree_len=%d tree_depth=%d tree_min_p2=%.2f tree_ewma_cap=%.1f\n",
++        LOG_INF("%s: dflash2 lookup_min=%d lookup_max=%d batch_slots=%d batch_n=%d tree_p1=%.2f tree_len=%d tree_depth=%d tree_min_p2=%.2f tree_ewma_cap=%.1f tree_sampling=%d\n",
+                 __func__, this->params.dflash_lookup_min, this->params.dflash_lookup_max,
+                 this->params.batch_slots, this->params.batch_n,
+                 (double) this->params.dflash_tree_p1, this->params.dflash_tree_branch_len, this->params.dflash_tree_max_depth,
+-                (double) this->params.dflash_tree_min_p2, (double) this->params.dflash_tree_ewma_cap);
++                (double) this->params.dflash_tree_min_p2, (double) this->params.dflash_tree_ewma_cap,
++                (int) this->params.dflash_tree_sampling);
+ 
+         // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
+         init({
+@@ -2025,7 +2026,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+             std::vector<int32_t> sorted_idx;
+             const int32_t n_draft_cur = n_block_tokens - 1;
+             const bool ewma_ok = params.dflash_tree_ewma_cap <= 0.0f || dflash2_acc_steps[seq_id] < 2 || dflash2_acc_ewma[seq_id] < params.dflash_tree_ewma_cap;
+-            const bool try_tree = dp.result_tree != nullptr && params.dflash_tree_p1 > 0.0f && ewma_ok && !sample && n_draft_cur >= params.dflash_tree_branch_len + 4;
++            const bool try_tree = dp.result_tree != nullptr && params.dflash_tree_p1 > 0.0f && ewma_ok && (!sample || params.dflash_tree_sampling) && n_draft_cur >= params.dflash_tree_branch_len + 4;
+             std::vector<float>   tree_p1;
+             std::vector<float>   tree_p2;
+             std::vector<int32_t> tree_r2;
+@@ -2043,7 +2044,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+ 
+                 predecessor = (int32_t) std::distance(scores,
+                         std::max_element(scores, scores + top_k));
+-                if (try_tree && (i - 1) < params.dflash_tree_max_depth) {
++                if (try_tree && !sample && (i - 1) < params.dflash_tree_max_depth) {
+                     const llama_token tok1 = (llama_token) row[predecessor];
+                     float sum_t = 0.0f;
+                     int32_t r2 = -1;
+@@ -2098,6 +2099,21 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+                     for (int32_t k = 0; k < top_k; ++k) {
+                         q.push_back({ (llama_token) row[k], scores[k], probs[k] });
+                     }
++                    if (try_tree && (i - 1) < params.dflash_tree_max_depth) {
++                        const llama_token tok0 = (llama_token) row[predecessor];
++                        int32_t r2 = -1;
++                        float p2 = -1.0f;
++                        for (int32_t k = 0; k < top_k; ++k) {
++                            const llama_token tk = (llama_token) row[k];
++                            if (k != predecessor && tk != tok0 && (r2 < 0 || probs[k] > p2 || (probs[k] == p2 && tk < (llama_token) row[r2]))) {
++                                r2 = k;
++                                p2 = probs[k];
++                            }
++                        }
++                        tree_p1[i - 1] = probs[predecessor];
++                        tree_p2[i - 1] = (r2 >= 0) ? p2 : 0.0f;
++                        tree_r2[i - 1] = r2;
++                    }
+                 }
+                 result.push_back((llama_token) row[predecessor]);
+             }
+@@ -2117,9 +2133,16 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+                     if (L1 >= 1 && L0_cap + L1 <= n_draft_cur && (int32_t) result.size() > m_fork) {
+                         if ((int32_t) result.size() > L0_cap) {
+                             result.resize(L0_cap);
++                            if (sample && dp.result_q && dp.result_q->size() > (size_t) L0_cap) {
++                                dp.result_q->resize(L0_cap);
++                            }
+                         }
+                         dp.result_tree->fork_pos = m_fork;
+                         dp.result_tree->tokens.reserve(L1);
++                        if (sample) {
++                            dp.result_tree->tokens_q.clear();
++                            dp.result_tree->tokens_q.reserve(L1);
++                        }
+                         int32_t pred_b1 = tree_r2[m_fork];
+                         for (int32_t k = 0; k < L1; ++k) {
+                             const int32_t i_pos = m_fork + 1 + k;
+@@ -2127,6 +2150,40 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+                             if (k > 0) {
+                                 const float * scores = row + selector_top_k + (size_t) pred_b1 * selector_top_k;
+                                 pred_b1 = (int32_t) std::distance(scores, std::max_element(scores, scores + selector_top_k));
++                                if (sample) {
++                                    probs.resize(selector_top_k);
++                                    float sum = 0.0f;
++                                    for (int32_t j = 0; j < selector_top_k; ++j) {
++                                        probs[j] = std::exp((scores[j] - scores[pred_b1]) / temp);
++                                        sum += probs[j];
++                                    }
++                                    if (1.0f / sum < params.p_min) {
++                                        break;
++                                    }
++                                    for (int32_t j = 0; j < selector_top_k; ++j) {
++                                        probs[j] /= sum;
++                                    }
++                                    sorted_idx.resize(selector_top_k);
++                                    for (int32_t j = 0; j < selector_top_k; ++j) {
++                                        sorted_idx[j] = j;
++                                    }
++                                    std::sort(sorted_idx.begin(), sorted_idx.end(), [row](int32_t a, int32_t b) { return row[a] < row[b]; });
++                                    double u = std::uniform_real_distribution<double>(0.0, 1.0)(dflash2_rng[seq_id]);
++                                    for (const int32_t j : sorted_idx) {
++                                        u -= probs[j];
++                                        if (u < 0.0) {
++                                            pred_b1 = j;
++                                            break;
++                                        }
++                                    }
++                                    auto & q = dp.result_tree->tokens_q.emplace_back();
++                                    q.reserve(selector_top_k);
++                                    for (int32_t j = 0; j < selector_top_k; ++j) {
++                                        q.push_back({ (llama_token) row[j], scores[j], probs[j] });
++                                    }
++                                }
++                            } else if (sample) {
++                                dp.result_tree->tokens_q.emplace_back();
+                             }
+                             dp.result_tree->tokens.push_back((llama_token) row[pred_b1]);
+                         }
+diff --git a/common/speculative.h b/common/speculative.h
+index bbb6028..49f0ac0 100644
+--- a/common/speculative.h
++++ b/common/speculative.h
+@@ -56,9 +56,11 @@ void common_speculative_free(common_speculative * spec);
+ struct common_speculative_tree_branch {
+     int32_t fork_pos = -1; // -1 = linear draft (no fork)
+     llama_tokens tokens;   // Branch 1 tokens starting at fork_pos
++    std::vector<std::vector<llama_token_data>> tokens_q; // empty for greedy; for probabilistic sampling, size == tokens.size() with [0] empty and [1..L1-1] holding Branch 1 top-k q
+     void clear() {
+         fork_pos = -1;
+         tokens.clear();
++        tokens_q.clear();
+     }
+ };
+ 
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 20b0975..d3a963b 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -4285,7 +4285,9 @@ private:
+ 
+                         const bool use_tree = params_base.kv_unified &&
+                             params_base.speculative.draft.dflash_tree_p1 > 0.0f &&
+-                            !has_pending_prompt && !spec_reject && !slot.spec_is_replay &&
++                            !has_pending_prompt &&
++                            (!spec_reject || params_base.speculative.draft.dflash_tree_sampling) &&
++                            !slot.spec_is_replay &&
+                             slot.spec_tree_scratch_cfg >= 0 &&
+                             ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_PART;
+                         slot.spec_tree.clear();
+@@ -5499,6 +5501,7 @@ private:
+             const llama_pos tree_pos0 = slot.spec_tree_pos0;
+             const llama_seq_id scratch_seq = slot.spec_tree_scratch_seq;
+             auto b1_tokens = std::move(slot.spec_tree.tokens);
++            auto b1_tokens_q = std::move(slot.spec_tree.tokens_q);
+             slot.spec_tree.clear();
+             slot.spec_tree_scratch_seq = -1;
+             slot.spec_tree_pos0 = -1;
+@@ -5518,7 +5521,51 @@ private:
+                 std::vector<llama_token> accepted;
+                 bool b1_won = false;
+                 size_t n_b1_acc = 0;
+-                if (is_tree) {
++                if (is_tree && use_rejection) {
++                    std::vector<int> b0_idxs(spec_i_batch.size());
++                    for (size_t i = 0; i < spec_i_batch.size(); ++i) {
++                        b0_idxs[i] = spec_i_batch[i] - off;
++                    }
++                    std::vector<int> b1_idxs(spec_tree_i_batch.size());
++                    for (size_t i = 0; i < spec_tree_i_batch.size(); ++i) {
++                        b1_idxs[i] = spec_tree_i_batch[i] - off;
++                    }
++                    std::vector<int32_t> win_idxs;
++                    accepted = common_sampler_sample_and_accept_tree_rejection(
++                            slot.smpl.get(), slot.ctx_tgt,
++                            b0_idxs, slot.spec_draft, slot.spec_draft_q,
++                            m_fork, b1_idxs, b1_tokens, b1_tokens_q,
++                            b1_won, n_b1_acc, win_idxs);
++                    win_i_batch.clear();
++                    win_i_batch.reserve(win_idxs.size());
++                    for (int32_t idx : win_idxs) {
++                        win_i_batch.push_back(idx + off);
++                    }
++                    // 3. commit winning KV branch in unified cache
++                    llama_memory_t mem_tgt = llama_get_memory(slot.ctx_tgt);
++                    if (b1_won && n_b1_acc > 0) {
++                        const llama_pos p_fork = tree_pos0 + 1 + m_fork;
++                        llama_memory_seq_rm(mem_tgt, slot.id, p_fork, -1);
++                        llama_memory_seq_cp(mem_tgt, scratch_seq, slot.id, p_fork, p_fork + (llama_pos) n_b1_acc);
++                        slot.n_tree_b1_wins++;
++                    }
++                    if (scratch_seq >= 0) {
++                        llama_memory_seq_rm(mem_tgt, scratch_seq, -1, -1);
++                    }
++                    // 4. inject winning target dev_features into ctx_dft (root + accepted draft tokens)
++                    std::vector<int32_t>   dft_rows;
++                    std::vector<llama_pos> dft_pos;
++                    const size_t n_dft_rows = accepted.size();
++                    dft_rows.reserve(n_dft_rows);
++                    dft_pos.reserve(n_dft_rows);
++                    for (size_t ri = 0; ri < n_dft_rows && ri < win_i_batch.size(); ri++) {
++                        dft_rows.push_back(win_i_batch[ri] - off);
++                        dft_pos.push_back(tree_pos0 + (llama_pos) ri);
++                    }
++                    if (!common_speculative_process_rows(spec.get(), slot.id, dft_rows, dft_pos)) {
++                        throw std::runtime_error("failed to process speculative tree rows");
++                    }
++                } else if (is_tree) {
+                     const llama_vocab * vocab_t = llama_model_get_vocab(llama_get_model(slot.ctx_tgt));
+                     accepted.reserve(std::max(n_draft, (size_t) m_fork + b1_tokens.size()) + 1);
+                     win_i_batch.clear();

@@ -1,7 +1,7 @@
 From 0743da2851d7b70384ed571607c129ef0b64acc2 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 15:48:35 -0500
-Subject: [PATCH 20/32] server: add draft-time-aware ITL budget, decode-prio
+Subject: [PATCH 20/34] server: add draft-time-aware ITL budget, decode-prio
  interleaving, and draft cap
 
 ---
@@ -162,6 +162,3 @@ index dd0f8b9..436a2b4 100644
                  const int64_t dt_us = ggml_time_us() - t_decode_start;
                  if (dt_us > 1000) {
                      const double tok_s = std::clamp((double) n_prompt_in_view * 1e6 / (double) dt_us, 100.0, 50000.0);
--- 
-2.53.0
-

@@ -1,0 +1,15 @@
+{
+  "pass": true,
+  "test_backend_ops_rocm0": "10565/10565 (2/2 backends OK)",
+  "ops": [
+    "MUL_MAT",
+    "MUL_MAT_ID",
+    "TOP_K",
+    "SET_ROWS",
+    "RMS_NORM",
+    "SWIGLU",
+    "FLASH_ATTN_EXT"
+  ],
+  "test_chat": "All tests passed!",
+  "test_baki_glimmer_budget_py": "7/7 OK"
+}

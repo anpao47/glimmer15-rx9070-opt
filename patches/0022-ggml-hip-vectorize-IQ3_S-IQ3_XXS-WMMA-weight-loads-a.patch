@@ -1,7 +1,7 @@
 From 92da1372d9397d2fe89bb3c140e32baeb76506ec Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 18:56:11 -0500
-Subject: [PATCH 22/32] ggml-hip: vectorize IQ3_S/IQ3_XXS WMMA weight loads and
+Subject: [PATCH 22/34] ggml-hip: vectorize IQ3_S/IQ3_XXS WMMA weight loads and
  hoist qh/scales
 
 ---
@@ -76,6 +76,3 @@ index 32c24e7..57b0690 100644
          } else {
  #pragma unroll
              for (int l = 0; l < 2; ++l) {
--- 
-2.53.0
-

@@ -1,0 +1,71 @@
+{
+  "track": "5C",
+  "status": "NO-GO (reverted cleanly to 0162c99)",
+  "reason": "5C-1 (tile-only kv_rows) saved -88.42 MiB target compute buffer (+41.23 MiB peak VRAM on triple_48k) with 0 GQA q8_0 spills, but regressed dual_16k (-11.8%, 95.43->84.18) and 112K prefill (-42%, 894->~520 pp tok/s). 5C-2 (hybrid MMA_F16 kv_rows) restored prefill (914.5/879.5 pp) and dual_16k (125.01 sum_tg, 130.09 ms ITL max), but F16 scratch erased 100% of VRAM savings (target compute 448.34 vs P4 446.01 MiB; triple_48k vram_free_min 1313.35 vs P4 1337.91 MiB, -24.56 MiB; burst_needle 1319.01 vs 1340.35 MiB, -21.34 MiB; dual_16k 1296.23 vs 1325.74 MiB, -29.51 MiB) and increased (nc2=8,nc1=8) spill from 188B/51v to 340B/85v.",
+  "target_compute_buffer_mib": {
+    "phase4_disabled": 446.01,
+    "stage_5c1_tile": 357.59,
+    "stage_5c2_hybrid_mma": 448.34
+  },
+  "draft_compute_buffer_mib": {
+    "phase4_disabled": 454.1,
+    "stage_5c1_tile": 454.17,
+    "stage_5c2_hybrid_mma": 454.17
+  },
+  "stage_5c1": {
+    "dflash_sweep_mean_tps": 152.38,
+    "dual_16k_sum_tg": 84.18,
+    "dual_16k_s1_itl_max_ms": 166.77,
+    "dual_16k_vram_free_min_mib": 1329.2,
+    "triple_48k_pass": true,
+    "triple_48k_vram_free_min_mib": 1379.14,
+    "burst_112k_note": "canceled at 78% (~520 pp tok/s vs 894 baseline)"
+  },
+  "stage_5c2": {
+    "dflash_sweep_mean_tps": 147.24,
+    "dual_16k_sum_tg": 125.01,
+    "dual_16k_s1_itl_max_ms": 130.09,
+    "dual_16k_vram_free_min_mib": 1296.23,
+    "triple_48k_pass": true,
+    "triple_48k_vram_free_min_mib": 1313.35,
+    "burst_96k_pp_tps": 914.5,
+    "burst_96k_tg_tps": 143.42,
+    "burst_112k_pp_tps": 879.53,
+    "burst_112k_tg_tps": 155.0,
+    "burst_vram_free_min_mib": 1319.01,
+    "per_task_vs_5ab": [
+      {
+        "id": "code_gen",
+        "tps_5ab": 111.48,
+        "tps_5c2": 112.59,
+        "sha_eq": true
+      },
+      {
+        "id": "code_edit",
+        "tps_5ab": 99.57,
+        "tps_5c2": 118.71,
+        "sha_eq": false
+      },
+      {
+        "id": "reason_low",
+        "tps_5ab": 145.87,
+        "tps_5c2": 126.66,
+        "sha_eq": false
+      },
+      {
+        "id": "reason_med",
+        "tps_5ab": 114.46,
+        "tps_5c2": 104.94,
+        "sha_eq": false
+      },
+      {
+        "id": "json_structured",
+        "tps_5ab": 274.13,
+        "tps_5c2": 273.31,
+        "sha_eq": true
+      }
+    ]
+  },
+  "backend_ops_flash_attn_ext": "4900/4900 PASS on both 5C-1 and 5C-2",
+  "future_phase6_note": "To keep both WMMA speed and -88 MiB VRAM reclamation, implement in-place q8_0/q8_0 WMMA fattn-mma-f16 (avoiding K_f16/V_f16 scratch buffers)."
+}
