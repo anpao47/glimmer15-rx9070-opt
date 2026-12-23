@@ -1,0 +1,130 @@
+{
+  "tasks": [
+    "hard_code_expr_eval",
+    "hard_code_interval_subtract",
+    "hard_code_json_flatten"
+  ],
+  "conditions": {
+    "iq3s_medium_t0": {
+      "passed": 2,
+      "total": 3,
+      "items": [
+        {
+          "id": "hard_code_expr_eval",
+          "passed": true,
+          "detail": "ok",
+          "tg_tps": 169.45,
+          "predicted_n": 1383,
+          "wall_s": 8.69,
+          "reasoning_chars": 4064,
+          "finish_reason": "stop"
+        },
+        {
+          "id": "hard_code_interval_subtract",
+          "passed": false,
+          "detail": "Traceback (most recent call last):\n  File \"<string>\", line 39, in <module>\n    assert merge_and_subtract([[1,5],[3,7],[10,12]], [[2,4],[6,11]]) == [[1,2],[4,6],[11,12]]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "tg_tps": 140.1,
+          "predicted_n": 980,
+          "wall_s": 7.18,
+          "reasoning_chars": 3299,
+          "finish_reason": "stop"
+        },
+        {
+          "id": "hard_code_json_flatten",
+          "passed": true,
+          "detail": "ok",
+          "tg_tps": 116.24,
+          "predicted_n": 2564,
+          "wall_s": 22.32,
+          "reasoning_chars": 9547,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    "iq3s_medium_t06_p095_s42": {
+      "passed": 2,
+      "total": 3,
+      "items": [
+        {
+          "id": "hard_code_expr_eval",
+          "passed": true,
+          "detail": "ok",
+          "tg_tps": 183.83,
+          "predicted_n": 1211,
+          "wall_s": 6.78,
+          "reasoning_chars": 3182,
+          "finish_reason": "stop"
+        },
+        {
+          "id": "hard_code_interval_subtract",
+          "passed": false,
+          "detail": "Traceback (most recent call last):\n  File \"<string>\", line 35, in <module>\n    assert merge_and_subtract([[1,5],[3,7],[10,12]], [[2,4],[6,11]]) == [[1,2],[4,6],[11,12]]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "tg_tps": 129.36,
+          "predicted_n": 801,
+          "wall_s": 6.37,
+          "reasoning_chars": 2465,
+          "finish_reason": "stop"
+        },
+        {
+          "id": "hard_code_json_flatten",
+          "passed": true,
+          "detail": "ok",
+          "tg_tps": 93.2,
+          "predicted_n": 2747,
+          "wall_s": 29.73,
+          "reasoning_chars": 10451,
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    "iq3xxs_low_t0": {
+      "passed": 1,
+      "total": 3,
+      "items": [
+        {
+          "id": "hard_code_expr_eval",
+          "passed": true,
+          "detail": "ok",
+          "tg_tps": 195.24,
+          "predicted_n": 650,
+          "wall_s": 3.86,
+          "reasoning_chars": 681,
+          "finish_reason": "stop"
+        },
+        {
+          "id": "hard_code_interval_subtract",
+          "passed": false,
+          "detail": "Traceback (most recent call last):\n  File \"<string>\", line 33, in <module>\n    assert merge_and_subtract([[1,5],[3,7],[10,12]], [[2,4],[6,11]]) == [[1,2],[4,6],[11,12]]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "tg_tps": 184.7,
+          "predicted_n": 392,
+          "wall_s": 2.3,
+          "reasoning_chars": 648,
+          "finish_reason": "stop"
+        },
+        {
+          "id": "hard_code_json_flatten",
+          "passed": false,
+          "detail": "Traceback (most recent call last):\n  File \"<string>\", line 57, in <module>\n    assert flatten_dict({}) == {} and unflatten_dict({}) == {}\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+          "tg_tps": 106.07,
+          "predicted_n": 925,
+          "wall_s": 8.97,
+          "reasoning_chars": 2588,
+          "finish_reason": "stop"
+        }
+      ]
+    }
+  },
+  "post_idle": {
+    "ts": 1798062540.265,
+    "runtime_status": "active",
+    "vram_total_mib": 16304.0,
+    "vram_used_mib": 57.14,
+    "vram_free_mib": 16246.86,
+    "gtt_used_mib": 14.78,
+    "junction_c": 66.0,
+    "power_w": 147.0,
+    "ram_avail_mib": 28010.2,
+    "swap_used_mib": 1037.19,
+    "proc_rss_mib": null
+  }
+}

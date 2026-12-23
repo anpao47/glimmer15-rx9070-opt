@@ -1,0 +1,17 @@
+{
+  "gate": "gate2_correctness",
+  "pass": true,
+  "test_backend_ops_rocm0": "10589/10589 (2/2 backends OK)",
+  "ops": [
+    "MUL_MAT",
+    "MUL_MAT_ID",
+    "TOP_K",
+    "SET_ROWS",
+    "RMS_NORM",
+    "SWIGLU",
+    "FLASH_ATTN_EXT"
+  ],
+  "note": "+24 net tests over Phase 5 (10565 -> 10589) from newly enabled Q8_0/Q8_0 kv_rows FLASH_ATTN_EXT coverage (with F16/F16 tile kv_rows fallback removed for DFlash draft accuracy)",
+  "test_chat": "All tests passed!",
+  "test_baki_glimmer_budget_py": "7/7 OK"
+}

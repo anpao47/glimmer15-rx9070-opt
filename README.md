@@ -2,16 +2,31 @@
 
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**, **`glimmer15-opt4-rc1`**, **`glimmer15-opt5-rc1`**)
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**, **`glimmer15-opt4-rc1`**, **`glimmer15-opt5-rc1`**, **`glimmer15-opt6-rc1`**)
 - **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase5_opt5_rc1/`** (**`GSQ-RCO IQ3_S`**, **`3×64K` unified** `-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0`, `--spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 --spec-dflash-tree-sampling 1`, `--spec-draft-batch-slots 1 --spec-draft-batch-n 7`, `--load-mode mmap+mlock`, `140/64/decode-prio=1`, `--reasoning-budget 3072`) alongside `inkling-2-mini` (`ttl: 600`). Live smoke (`PID=2549367`): `math 137.6 ('493')`, **`tool_call 253.4`**, **`code_gen 234.4 tok/s (64.4% accept)`**, `1,329.55 MiB` free VRAM, `37.09 MiB` GTT, `-1.59 MiB` swap Δ, `MLOCK_WARNINGS=0`. Rollbacks `phase4_opt4_rc1/`, `phase3_opt3_rc1/`, `phase2_opt2_rc1/`, and `phase1_opt1_rc1/` preserved (`.bak.phase4/.phase3/.phase2/.phase1`).
-- **Phase 6 Handoff (3-Branch Tree + In-Place `q8_0/q8_0` WMMA `kv_rows` + Draft Buffer Trim + Quality `60/60`):** [`handoff/phase6-hip-opt6-handoff/`](handoff/phase6-hip-opt6-handoff/) ([`PHASE6_HANDOFF.md`](handoff/phase6-hip-opt6-handoff/PHASE6_HANDOFF.md) · [`GOAL_PHASE6_PROMPT.md`](handoff/phase6-hip-opt6-handoff/GOAL_PHASE6_PROMPT.md) · [`state_phase6.json`](handoff/phase6-hip-opt6-handoff/state_phase6.json))
+- **Phase 6 Certified Report (Staged, Ready for Promotion — `releases/phase6_opt6_rc1/`):** [`handoff/PHASE6_REPORT.md`](handoff/PHASE6_REPORT.md) · [`runs/phase6/MANIFEST.json`](runs/phase6/MANIFEST.json) · [`runs/phase6/track6a/track6a_summary.json`](runs/phase6/track6a/track6a_summary.json) · [`runs/phase6/track6b/track6b_summary.json`](runs/phase6/track6b/track6b_summary.json) · [`runs/phase6/track6c/track6c_summary.json`](runs/phase6/track6c/track6c_summary.json)
+- **Phase 6 Handoff:** [`handoff/phase6-hip-opt6-handoff/`](handoff/phase6-hip-opt6-handoff/) ([`PHASE6_HANDOFF.md`](handoff/phase6-hip-opt6-handoff/PHASE6_HANDOFF.md) · [`GOAL_PHASE6_PROMPT.md`](handoff/phase6-hip-opt6-handoff/GOAL_PHASE6_PROMPT.md) · [`state_phase6.json`](handoff/phase6-hip-opt6-handoff/state_phase6.json))
 - **Phase 5 Certified Report (Adaptive Fork Gate + Sampling Tree Verify):** [`handoff/PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md) · [`runs/phase5/MANIFEST.json`](runs/phase5/MANIFEST.json) · [`runs/phase5/track5c/track5c_summary.json`](runs/phase5/track5c/track5c_summary.json)
 - **Phase 4 Certified Report (`--kv-unified` + 2-Branch `DFlash-2` Tree Verify):** [`handoff/PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md) · [`runs/phase4/MANIFEST.json`](runs/phase4/MANIFEST.json) · [`runs/phase4/track4b/track4b_summary.json`](runs/phase4/track4b/track4b_summary.json) · [`runs/phase4/track4a/tree_sweep_summary.json`](runs/phase4/track4a/tree_sweep_summary.json)
 - **Phase 3 Certified Report (`IQ3_S` `2×64K` & `3×64K`):** [`handoff/PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md) · [`runs/phase3/MANIFEST.json`](runs/phase3/MANIFEST.json) · `Magnitude QAD IQ3_XXS` eval: [`runs/phase3/mag_qad_eval/`](runs/phase3/mag_qad_eval/)
 - **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
-- **Patch Series:** [`patches/0001..0034`](patches/) (`git am` verified exact tree `1c28423499e592c1773bbf81750b2f181f1230c6` on `llama.cpp` `471dec17aa`)
+- **Patch Series:** [`patches/0001..0036`](patches/) (`git am` verified exact tree `19f2bd6c771d2bd06235fed8722c76ed2029cce4` on `llama.cpp` `471dec17aa`)
 - **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
+
+## Certified Phase 6 Highlights (`glimmer15-opt6-rc1`, Staged — In-Place `Q8_0/Q8_0` WMMA `kv_rows` + DFlash Trim)
+
+All **5 certification gates PASS** (`364` audited kernels / `349` live / `15` `NO_DEVICE_CODE` stubs / `0` real spills / `0 B` private, `test-backend-ops` **`10,589/10,589`** `+24` net vs P5 + `test-chat` + `7/7` middleware, counterbalanced `A-B-B-A` vs immutable `phase5_opt5_rc1`, `96K`+`112K` burst needles `6/6`, `triple_48k_stress` `3/3`, 60-min guarded soak **`173` cycles (`+6.8%`) / `0` errors / `403/403` passkeys / `24,009` forks (`20.7%` `b1_wins`) / `-10.15 MiB` VRAM drift / `87.0°C` max**, `36` patches `git am`-verified exact).
+
+| Metric (`IQ3_S`, `3×64K` unified unless noted) | Phase 5 (`phase5_opt5_rc1`, live) | **Phase 6 (`phase6_opt6_rc1`, staged)** | Δ |
+|---|---:|---:|---:|
+| **`triple_48k` Free VRAM Min / `pp_tps`** | `1,334.2 MiB` / `349/679/929` | **`1,452.1 MiB` / `808/443/953`** | **`+117.9 MiB` free, `+19..25%` avg pp** |
+| **`96K` / `112K` Burst Needle `tg` / Free VRAM** | `128.2 / 145.1 tg` / `1,340.4 MiB` | **`140.9 / 158.0 tg` / `1,457.4 MiB`** | **`+9.9%/+8.9%` tg, `+117.1 MiB` free** |
+| `IQ3_S` `dual_16k` ITL Max / Free VRAM | `143.12 ms` / `1,325.8 MiB` | **`129.58 ms` / `1,448.9 MiB`** | **`-13.5 ms` ITL, `+123.0 MiB` free** |
+| `IQ3_XXS` `2×64K` `dual_16k` `sum_tg` / Free VRAM | `143.63` / `2,685.6 MiB` | **`145.58` / `2,820.0 MiB`** | **`+1.95` sum_tg, `+134.4 MiB` free** |
+| `quality60` (20/20/20, `budget=3072`) | `58/60 @ 181.39` (`1,353.6 MiB`) | **`58/60 @ 180.69` (`1,465.0 MiB`)** | **`+111.5 MiB` free** *(`59/60`-eq w/ `medium`)* |
+| **60-Min Soak Cycles / `code_edit` tg** | `162 cyc` / `94.92 → 95.39` | **`173 cyc` / `119.94 → 118.39`** | **`+6.8%` cycles / `+25%` `code_edit`** |
+| **60-Min Soak `p95` ITL / Free VRAM Min** | `148.39 ms` / `1,293.48 MiB` | **`96.51 ms` / `1,415.05 MiB`** | **`-35.0%` p95 ITL / `+121.6 MiB` free** |
 
 ## Certified Phase 5 Highlights (`glimmer15-opt5-rc1`, `3×64K` `--kv-unified` + `ewma_cap=10.0` + `tree_sampling=1`)
 
@@ -75,9 +90,9 @@ All 5 certification gates **PASS** (ELF `444` audited new/modified kernels / `0`
 
 ## Directory Layout
 
-* `patches/` — 32 clean `llama.cpp` patches (`0001..0032`) off `471dec17aa`
+* `patches/` — 36 clean `llama.cpp` patches (`0001..0036`) off `471dec17aa`
 * `plugins/baki-glimmer-budget/` — Hermes `llm_request` budget, sampling & coding step-budget middleware
 * `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `diag_dual16k.py`, `unified_burst_needle.py`, `quality_screen.py`, `quality_screen_v2.py`, `quality_screen_v3.py`, `dual_48k_stress.py`, `triple_48k_stress.py`, `track3e_extra.py`, `phase1_soak.py`
 * `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`, `quality_screen_v2.py`
-* `runs/phase0/`, `runs/phase1/`, `runs/phase2/`, `runs/phase3/`, `runs/phase4/` — Recorded benchmark JSONs & `MANIFEST.json`
-* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md), [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md), and [`PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md)
+* `runs/phase0/`, `runs/phase1/`, `runs/phase2/`, `runs/phase3/`, `runs/phase4/`, `runs/phase5/`, `runs/phase6/` — Recorded benchmark JSONs & `MANIFEST.json`
+* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md), [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md), [`PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md), [`PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md), and [`PHASE6_REPORT.md`](handoff/PHASE6_REPORT.md)

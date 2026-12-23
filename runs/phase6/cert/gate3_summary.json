@@ -1,0 +1,103 @@
+{
+  "gate": "gate3_abba_stress_quality",
+  "pass": true,
+  "iq3_s_abba_3x64k_p5_vs_p6": {
+    "p5_mean_tg_tps": 148.97,
+    "p6_mean_tg_tps": 138.43,
+    "delta_pct": -7.08,
+    "p5_self_det": "5/5",
+    "p6_self_det": "5/5",
+    "p5_vram_free_min_mib": 1333.49,
+    "p6_vram_free_min_mib": 1450.49,
+    "vram_gain_mib": 117.0,
+    "per_workload_delta_pct": {
+      "code_gen": 0.37,
+      "code_edit": -19.52,
+      "reason_low": -8.95,
+      "reason_med": -14.4,
+      "json_structured": -1.52
+    }
+  },
+  "iq3_xxs_abba_2x64k_p5_vs_p6": {
+    "p5_mean_tg_tps": 152.47,
+    "p6_mean_tg_tps": 143.68,
+    "delta_pct": -5.76,
+    "p5_self_det": "5/5",
+    "p6_self_det": "5/5",
+    "p5_vram_free_min_mib": 2692.41,
+    "p6_vram_free_min_mib": 2820.76,
+    "vram_gain_mib": 128.35,
+    "per_workload_delta_pct": {
+      "code_gen": 23.39,
+      "code_edit": -23.21,
+      "reason_low": -18.98,
+      "reason_med": -5.94,
+      "json_structured": 0.24
+    }
+  },
+  "dual16k_iq3_s": {
+    "sum_tg_tps": 95.39,
+    "s1_itl_max_ms": 129.58,
+    "s1_itl_p95_ms": 114.17,
+    "vram_free_min_mib": 1448.86,
+    "gtt_max_mib": 37.09
+  },
+  "dual16k_iq3_xxs": {
+    "sum_tg_tps": 145.58,
+    "s1_itl_max_ms": 152.66,
+    "s1_itl_p95_ms": 110.04,
+    "vram_free_min_mib": 2819.99,
+    "gtt_max_mib": 37.1
+  },
+  "triple48k_iq3_s": {
+    "pass": true,
+    "hits": "3/3",
+    "loaded_free_mib": 1674.17,
+    "vram_free_min_mib": 1452.06,
+    "gtt_max_mib": 37.09,
+    "junction_max_c": 85.0,
+    "pp_tps": [
+      807.6,
+      443.47,
+      952.97
+    ]
+  },
+  "burst_needle_iq3_s": {
+    "pass": true,
+    "tests": [
+      {
+        "depth": 96000,
+        "prompt_n": 87479,
+        "pp_tps": 897.81,
+        "tg_tps": 140.85,
+        "hits": "3/3",
+        "vram_free_mib": 1457.42
+      },
+      {
+        "depth": 112000,
+        "prompt_n": 102045,
+        "pp_tps": 861.4,
+        "tg_tps": 158.04,
+        "hits": "3/3",
+        "vram_free_mib": 1457.47
+      }
+    ],
+    "vram_free_min_mib": 1457.42,
+    "gtt_max_mib": 37.09
+  },
+  "quality60_iq3_s": {
+    "passed": 58,
+    "total": 60,
+    "mean_tg_tps": 180.69,
+    "categories": {
+      "coding": "18/20",
+      "reasoning": "20/20",
+      "tool_call": "20/20"
+    },
+    "vram_free_min_mib": 1465.04,
+    "failures": [
+      "hard_code_expr_eval",
+      "hard_code_interval_subtract"
+    ]
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "track": "6B",
+  "status": "GO (committed)",
+  "commits": {
+    "6b1_dflash_sched_reserve": "cd48cc7",
+    "6b2_q8_0_wmma_kv_rows": "8b4e7ff",
+    "6b2_full_sha": "8b4e7ffe3e28c6ac4b7372672c917c9cd4851b6d",
+    "6b2_tree_sha": "19f2bd6c771d2bd06235fed8722c76ed2029cce4"
+  },
+  "rejected_variants": {
+    "layer_inp_dev_bf16": "NO-GO (+132.24 MiB free, reason_med -4.4% / code_edit -4.2% acceptance drop, mean 143.03 vs 149.30)",
+    "layer_inp_dev_f16": "NO-GO (+132.22 MiB free, reason_med -2.35% acceptance drop, mean 147.64 vs 149.30)",
+    "draft_kv_q8_0": "NO-GO (+60.78 MiB free, reason_med acceptance 0.3542->0.3038, mean 143.19 vs 145.16 on v1)"
+  },
+  "q8_0_wmma_progression": {
+    "v1_128_2_32_noreg": {
+      "depths": "98304,114688",
+      "pp_tps": [
+        792.2,
+        751.46
+      ],
+      "tg_tps": [
+        140.54,
+        153.41
+      ],
+      "free_mib": 1461.81,
+      "dflash_sweep": 145.16
+    },
+    "v2_256_1_64_reg": {
+      "depths": "98304,114688",
+      "pp_tps": [
+        839.47,
+        797.86
+      ],
+      "tg_tps": [
+        145.13,
+        144.33
+      ],
+      "free_mib": 1463.82
+    },
+    "v3_uint64_load": {
+      "depths": "98304,114688",
+      "pp_tps": [
+        836.42,
+        796.27
+      ],
+      "note": "neutral/slower than v2, replaced by v4a"
+    },
+    "v4a_vperm_magic_256_1_64_reg": {
+      "depths": "96000,112000",
+      "pp_tps": [
+        845.17,
+        805.6
+      ],
+      "tg_tps": [
+        134.68,
+        154.93
+      ],
+      "free_mib": 1463.8,
+      "isa_nc1_8_nc2_8": "12679 insts, 0 v_bfe_i32, 0 v_cvt_f16_i16, 383 v_perm_b32"
+    },
+    "v4b_vperm_magic_256_2_64_222vgpr": {
+      "depths": "96000,112000",
+      "pp_tps": [
+        898.99,
+        862.21
+      ],
+      "tg_tps": [
+        141.21,
+        164.18
+      ],
+      "free_mib": 1465.8,
+      "dflash_sweep": 141.77,
+      "dual16k_sum_tg": 91.26,
+      "triple48k_free_min": 1464.08
+    },
+    "v5a_f16_wmma_draft_256_2_64_reg": {
+      "depths": "96000,112000",
+      "pp_tps": [
+        845.33,
+        805.16
+      ],
+      "free_mib": 1455.3,
+      "note": "252 VGPR matched v4a, reverted to v5b"
+    },
+    "v5b_WINNER_f16_wmma_draft_222vgpr": {
+      "depths": "96000,112000",
+      "pp_tps": [
+        896.17,
+        860.99
+      ],
+      "tg_tps": [
+        140.57,
+        163.7
+      ],
+      "free_mib": 1457.29,
+      "dflash_sweep": [
+        138.56,
+        138.52
+      ],
+      "self_det": "5/5",
+      "dual16k_sum_tg": 96.28,
+      "dual16k_s1_itl_max_ms": 130.67,
+      "dual16k_free_min_mib": 1448.73,
+      "triple48k_free_min_mib": 1455.68,
+      "triple48k_pp_tps": [
+        439.0,
+        807.1,
+        951.4
+      ],
+      "quality60": "58/60 @ 182.05 tok/s",
+      "quality60_free_min_mib": 1465.0
+    }
+  },
+  "phase5_comparison_vram_gain_mib": {
+    "burst_needle": 116.93,
+    "triple48k": 121.47,
+    "dual16k": 122.9,
+    "quality60": 111.42
+  },
+  "elf_and_correctness": {
+    "q8_0_wmma_kernels": 12,
+    "sc1_stubs": 0,
+    "vspill_or_priv": 0,
+    "nc1_8_nc2_8_vgpr": 222,
+    "test_backend_ops_v5": "5228/5228 PASS (FLASH_ATTN_EXT,SET_ROWS,GET_ROWS; 53 f16 kv_rows skipped)",
+    "test_chat": "PASS"
+  }
+}

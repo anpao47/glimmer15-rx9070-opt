@@ -1,7 +1,7 @@
 From 5dfe0e996ddf1673e8d78fb62189723b038956d3 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:22:20 -0500
-Subject: [PATCH 09/34] ggml-hip: add HIP-Graph-safe 4-slot MMQ src1_q8_1
+Subject: [PATCH 09/36] ggml-hip: add HIP-Graph-safe 4-slot MMQ src1_q8_1
  activation reuse cache
 
 ---
@@ -358,3 +358,6 @@ index 7fccebb..fee52ca 100644
  #define cudaGraph_t hipGraph_t
  #define cudaStream_t hipStream_t
  #define cudaSuccess hipSuccess
+-- 
+2.53.0
+

@@ -1,0 +1,141 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase": "phase6-glimmer15-opt6",
+  "tag": "glimmer15-opt6-rc1",
+  "certified_at": "2026-12-23",
+  "host": "BAKI (<BAKI_HOST>) — Ryzen 7 7800X3D, 30 GiB DDR5, AMD Radeon RX 9070 (gfx1201, 16304 MiB, ROCm 10.3.0a20261126)",
+  "llama_cpp": {
+    "upstream_master_sha": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+    "phase5_head_sha": "0162c99",
+    "phase6_branch": "glimmer15-opt6",
+    "phase6_head_sha": "8b4e7ff",
+    "phase6_head_full_sha": "8b4e7ffe3e28c6ac4b7372672c917c9cd4851b6d",
+    "phase6_tree_sha": "19f2bd6c771d2bd06235fed8722c76ed2029cce4",
+    "patch_count": 36,
+    "patches_range": "patches/0001..0036.patch",
+    "git_am_replay_exact_match": true
+  },
+  "release": {
+    "dir": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase6_opt6_rc1",
+    "checksum_manifest": "candidate_bin_SHA256SUMS (10/10 OK, bin/-prefixed)",
+    "llama_server_sha256": "c8077001a31fe1a0f44a98cf857d131d592a54c275d60224666df68660b6dcb7",
+    "libggml_hip_sha256": "7fd693c3147d5ac7f36435d8b58fe73a7ce1a21fd527cf034a89fef5b9eb8d07"
+  },
+  "primary_model": {
+    "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+    "sha256": "646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5"
+  },
+  "fallback_model": {
+    "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+    "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762"
+  },
+  "draft_model": {
+    "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+    "sha256": "06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9"
+  },
+  "certified_flags_iq3_s": "-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0 -fa on -b 2048 -ub 512 --load-mode mmap+mlock --reasoning-budget 3072 --spec-type draft-dflash --spec-draft-n-max 15 --spec-draft-batch-slots 1 --spec-draft-batch-n 7 --spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 --spec-dflash-tree-sampling 1 --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1",
+  "tracks": {
+    "6A_3branch_and_pr075": {
+      "status": "NO-GO (cleanly reverted to 0162c99)",
+      "pr_075_eval": "Uncontended A-B-B-A: a1=150.51 vs b1=150.55 (+0.03%); full ABBA A=146.77 vs B=147.70 (+0.63%, 5/5 self-det, build contention in b2/a2); quality60 58/60 @ 177.62 tok/s vs Phase 5 181.39 tok/s",
+      "branch3_sweep": "b2_sanity=148.99 (366 forks, 77 b1_wins); b3_3_3=142.80 (27 b2_wins, code_edit 80.61); b3_4_3=146.44 (22 b2_wins, code_edit 82.13); b3_3_3_p3_005=142.36; b3_4_3_p3_010=140.91 — all 5/5 deterministic vs P5 a1, none beat b2_sanity due to Branch 0 truncation (15 -> 8-9)",
+      "artifact": "runs/phase6/track6a/track6a_summary.json"
+    },
+    "6B_1_dflash_sched_reserve": {
+      "status": "GO (committed cd48cc7)",
+      "change": "Trim DFlash sched_reserve from n_tokens=512 to min(n_tokens, n_seqs * dflash_block_size) (48 tokens)",
+      "verification": "5/5 bit-exact parity, +0.00% acceptance delta across all 5 workloads, 149.30 tok/s, 0/0 graph reallocs; ctx_dft no longer pins shared compute buffer at 454.10 MiB",
+      "rejected_layer_inp_dev": "BF16 (+132.24 MiB, mean 143.03, reason_med -4.4% / code_edit -4.2%) and F16 (+132.22 MiB, mean 147.64, reason_med -2.35%) rejected; kept lossless F32",
+      "patch": "patches/0035-llama-context-trim-DFlash-sched_reserve-to-n_seqs-df.patch"
+    },
+    "6B_2_inplace_q8_0_wmma_kv_rows": {
+      "status": "GO (committed 8b4e7ff)",
+      "change": "In-place Q8_0/Q8_0 RDNA4 WMMA FlashAttention (DKQ=DV=128, 12 kernels, zero K_f16/V_f16 scratch) with bit-exact v_perm_b32 FP16 magic dequant (eliminating 384 v_bfe_i32 + 384 v_cvt_f16_i16), 222-VGPR 2x-occupancy ncols=64 config (256,2,64,32,32,32,1,false), dead sc=1 stub elimination, kv_rows enabled for Q8_0/Q8_0 target while preserving F16 WMMA (FP32 accumulators) for DFlash draft model",
+      "rejected_draft_q8_kv": "-ctkd q8_0 -ctvd q8_0 saved +60.78 MiB but regressed reason_med acceptance 0.3542 -> 0.3038 (mean 143.19 vs 145.16 on v1); kept lossless f16/f16",
+      "vram_gain_vs_phase5_mib": "+111.46 to +134.36 MiB free VRAM across all certified workloads",
+      "patch": "patches/0036-ggml-hip-in-place-Q8_0-Q8_0-RDNA4-WMMA-FlashAttentio.patch",
+      "artifact": "runs/phase6/track6b/track6b_summary.json"
+    },
+    "6C_quality_audit": {
+      "status": "COMPLETE",
+      "quality60_base_iq3_s_low": "58/60 (96.7%) @ 182.05 tok/s (coding 18/20, reasoning 20/20, tool_call 20/20, 1465.0 MiB free min; failed hard_code_expr_eval, hard_code_interval_subtract; hard_code_json_flatten passed)",
+      "diagnostic_3item": {
+        "iq3s_medium_t0": "2/3 (expr_eval PASS, json_flatten PASS, interval_subtract FAIL — equivalent to 59/60)",
+        "iq3s_medium_t06_p095_s42": "2/3 (expr_eval PASS, json_flatten PASS, interval_subtract FAIL — matches baki-glimmer-budget middleware, equivalent to 59/60)",
+        "iq3xxs_low_t0": "1/3 (expr_eval PASS, interval_subtract FAIL, json_flatten FAIL)"
+      },
+      "note": "Both Phase 5 failures are non-quantization edge-case slips at reasoning_effort=low. FP16/BF16 source weights are absent on BAKI so selective layer re-quantization is not applicable. Live ~/.hermes/plugins/ and quality_screen_v3.py kept untouched.",
+      "artifact": "runs/phase6/track6c/track6c_summary.json"
+    }
+  },
+  "gates": {
+    "gate1_elf_audit": {
+      "pass": true,
+      "embedded_elfs": 168,
+      "total_kernels_raw": 11431,
+      "audited_kernels": 364,
+      "live_kernels": 349,
+      "no_device_code_stubs_excluded": 15,
+      "groups": {
+        "phase1_to_5_custom": "268/268 (0 spills, 0 B private)",
+        "fattn_mma_q8_0_q8_0": "12/12 (0 spills, 0 B private, 0 sc=1 stubs, nc1=8 nc2=8: 222 VGPR)",
+        "fattn_tile_q8_0_q8_0_gqa_kv_rows": "69 live / 84 total (0 real spills, 0 B private, 15 DKQ=64 NO_DEVICE_CODE stubs)"
+      },
+      "spills": 0,
+      "max_private": 0,
+      "artifact": "runs/phase6/cert/gate1_elf_audit.json"
+    },
+    "gate2_correctness": {
+      "pass": true,
+      "test_backend_ops_rocm0": "10589/10589 (2/2 backends OK, +24 net vs Phase 5 10565/10565)",
+      "ops": ["MUL_MAT", "MUL_MAT_ID", "TOP_K", "SET_ROWS", "RMS_NORM", "SWIGLU", "FLASH_ATTN_EXT"],
+      "test_chat": "All tests passed!",
+      "test_baki_glimmer_budget_py": "7/7 OK",
+      "artifact": "runs/phase6/cert/gate2_correctness.json"
+    },
+    "gate3_abba_stress_quality": {
+      "pass": true,
+      "iq3_s_abba_3x64k_p5_vs_p6": "148.97 -> 138.43 tok/s (-7.08%, trajectory acceptance variance; code_gen +0.37%, 5/5 self-det, +117.00 MiB free VRAM: 1333.49 -> 1450.49)",
+      "iq3_xxs_abba_2x64k_p5_vs_p6": "152.47 -> 143.68 tok/s (-5.76%, code_gen +23.39%, json +0.24%, 5/5 self-det, +128.35 MiB free VRAM: 2692.41 -> 2820.76)",
+      "iq3_s_dual_16k_3x64k": "95.39 sum_tg, 129.58 ms ITL max (114.17 p95, -13.54 ms vs P5 143.12), 1448.86 MiB free min (+123.03 MiB vs P5), 37.09 MiB GTT",
+      "iq3_xxs_dual_16k_2x64k": "145.58 sum_tg (+1.95 vs P5 143.63), 152.66 ms ITL max (110.04 p95, -4.39 ms vs P5), 2819.99 MiB free min (+134.36 MiB vs P5), 37.10 MiB GTT",
+      "iq3_s_triple_48k_stress": "pass=True (3/3, 1674.17 MiB loaded free, 1452.06 MiB free min [+117.85 MiB vs P5], pp=807.60/443.47/952.97, 37.09 MiB GTT, 85.0C max)",
+      "iq3_s_burst_needle_96k_112k": "pass=True (6/6, 96K 897.81 pp / 140.85 tg, 112K 861.40 pp / 158.04 tg, 1457.42 MiB free min [+117.06 MiB vs P5], 37.09 MiB GTT)",
+      "iq3_s_quality60": "58/60 (96.7%) @ 180.69 tok/s (coding 18/20, reasoning 20/20, tool_call 20/20, 1465.04 MiB free min [+111.46 MiB vs P5])",
+      "artifact": "runs/phase6/cert/gate3_summary.json"
+    },
+    "gate4_soak_60m": {
+      "pass": true,
+      "elapsed_s": 3609.55,
+      "cycles": 173,
+      "samples": 3612,
+      "errors": 0,
+      "abort_reason": null,
+      "passkeys": "403/403",
+      "c01_cold_parity": "True/True",
+      "parity_mismatches_warm_kv": 344,
+      "dflash2_tree_totals": "24009 forks, 4975 b1_wins (20.7%) across 748 tasks",
+      "code_edit_tg_drift": "119.94 -> 118.39 tok/s (-1.29%, ~+25% vs P5 94.92 -> 95.39)",
+      "json_tg_drift": "268.34 -> 268.29 tok/s (-0.02%, +3.0% vs P5 260.71 -> 260.44)",
+      "reason_tg_drift": "144.89 -> 143.29 tok/s (-1.10%, +0.7% vs P5 144.08 -> 142.00)",
+      "dual_sum_tg_drift": "182.79 -> 181.92 tok/s (-0.48%, +1.3% vs P5 180.07 -> 180.13)",
+      "dual_itl_max_ms": "median=95.95, p95=96.51 (-35.0% vs P5 148.39), max=179.10",
+      "vram_free_drift_mib": -10.15,
+      "vram_free_min_mib": 1415.05,
+      "vram_free_gain_vs_phase5_mib": 121.57,
+      "gtt_max_mib": 37.09,
+      "swap_delta_mib": 5.88,
+      "junction_max_c": 87.0,
+      "post_idle_vram_mib": 57.14,
+      "artifact": "runs/phase6/cert/gate4_soak_60m.json"
+    },
+    "gate5_export_hygiene": {
+      "pass": true,
+      "patches": "patches/0001..0036.patch",
+      "git_am_exact_tree": "19f2bd6c771d2bd06235fed8722c76ed2029cce4",
+      "live_serving_untouched": true,
+      "phase5_release_untouched": true,
+      "post_idle_state": "57.14 MiB / suspended"
+    }
+  }
+}

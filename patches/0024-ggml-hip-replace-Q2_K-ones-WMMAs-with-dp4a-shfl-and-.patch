@@ -1,7 +1,7 @@
 From 4548fa7359912659af5fa3f2177c6f5f3b7adecc Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 19:11:24 -0500
-Subject: [PATCH 24/34] ggml-hip: replace Q2_K ones WMMAs with dp4a+shfl and
+Subject: [PATCH 24/36] ggml-hip: replace Q2_K ones WMMAs with dp4a+shfl and
  hoist IQ2_S/IQ2_XS metadata
 
 ---
@@ -114,3 +114,6 @@ index 9e4d2c5..5448d26 100644
          const int sc_lo = 2*(ls & 0x0F) + 1;
          const int sc_hi = 2*(ls >> 4) + 1;
  
+-- 
+2.53.0
+

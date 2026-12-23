@@ -1,7 +1,7 @@
 From ad16259f22b2c59cc2d3c4cca5851ce73047e1da Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 14:36:25 -0500
-Subject: [PATCH 17/34] ggml-hip: fuse dense ffn_up+ffn_gate+SwiGLU in RDNA4
+Subject: [PATCH 17/36] ggml-hip: fuse dense ffn_up+ffn_gate+SwiGLU in RDNA4
  mul_mat_q_few_wmma (28 Glimmer pairs)
 
 ---
@@ -274,3 +274,6 @@ index c8c9a9a..987ed0b 100644
 +bool ggml_cuda_mmq_few_wmma_swiglu_supported(ggml_type type_up, ggml_type type_gate);
 +bool ggml_cuda_should_fuse_mmq_few_wmma_swiglu(const ggml_tensor * up, const ggml_tensor * gate, const ggml_tensor * glu, int cc);
 +void ggml_cuda_mul_mat_q_few_wmma_swiglu(ggml_backend_cuda_context & ctx, const ggml_tensor * up, const ggml_tensor * gate, ggml_tensor * glu);
+-- 
+2.53.0
+

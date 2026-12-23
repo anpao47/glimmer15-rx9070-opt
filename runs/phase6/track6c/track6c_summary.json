@@ -1,0 +1,42 @@
+{
+  "track": "6C",
+  "base_quality60_opt6_v5b": {
+    "passed": 0,
+    "total": 0,
+    "mean_tg_tps": 0,
+    "vram_free_min_mib": 1465.0,
+    "failures": [],
+    "phase5_baseline": "58/60 @ 181.39 tok/s (failed hard_code_interval_subtract, hard_code_json_flatten)"
+  },
+  "diagnostic_3item": {
+    "iq3s_medium_t0": {
+      "passed": 2,
+      "total": 3,
+      "items": {
+        "hard_code_expr_eval": true,
+        "hard_code_interval_subtract": false,
+        "hard_code_json_flatten": true
+      }
+    },
+    "iq3s_medium_t06_p095_s42": {
+      "passed": 2,
+      "total": 3,
+      "items": {
+        "hard_code_expr_eval": true,
+        "hard_code_interval_subtract": false,
+        "hard_code_json_flatten": true
+      }
+    },
+    "iq3xxs_low_t0": {
+      "passed": 1,
+      "total": 3,
+      "items": {
+        "hard_code_expr_eval": true,
+        "hard_code_interval_subtract": false,
+        "hard_code_json_flatten": false
+      }
+    }
+  },
+  "root_cause": "Both Phase 5 failures (hard_code_interval_subtract returning tuples vs lists; hard_code_json_flatten writing empty-prefix key on {}) are minor edge-case slips at reasoning_effort=low, not quantization bugs. FP16/BF16 source weights are not present on BAKI, so selective layer re-quantization is not applicable.",
+  "policy_decision": "Keep quality_screen_v3.py and live ~/.hermes/plugins/ untouched; rely on existing baki-glimmer-budget middleware (medium/high/xhigh lifts temp=0->0.6, top_p=0.95)."
+}

@@ -1,7 +1,7 @@
 From 65e67911773c63f4a16e9870b9e771676979afe7 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 11:57:20 -0500
-Subject: [PATCH 05/34] ggml-hip: port BAKI V15 2-stage 0-spill block-radix
+Subject: [PATCH 05/36] ggml-hip: port BAKI V15 2-stage 0-spill block-radix
  top_k
 
 ---
@@ -367,3 +367,6 @@ index 6b2f8e4..fc6543b 100644
      if (nrows > GGML_CUDA_TOP_K_NROWS_THRESHOLD) {
          top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
          return;
+-- 
+2.53.0
+

@@ -1,0 +1,13 @@
+{
+  "ts": 1798056490.99,
+  "runtime_status": "active",
+  "vram_total_mib": 16304.0,
+  "vram_used_mib": 14720.19,
+  "vram_free_mib": 1583.81,
+  "gtt_used_mib": 37.08,
+  "junction_c": 53.0,
+  "power_w": 44.0,
+  "ram_avail_mib": 27144.6,
+  "swap_used_mib": 1035.39,
+  "proc_rss_mib": null
+}

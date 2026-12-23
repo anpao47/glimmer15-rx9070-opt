@@ -1,7 +1,7 @@
 From 43ce4a5286a766165c12a98701cf63914b1cf26b Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:23:45 -0500
-Subject: [PATCH 10/34] ggml-cuda: port BAKI V20 standalone FWHT(64/128) +
+Subject: [PATCH 10/36] ggml-cuda: port BAKI V20 standalone FWHT(64/128) +
  quantized SET_ROWS fusion
 
 ---
@@ -300,3 +300,6 @@ index 95f02bd..ef010bb 100644
  bool ggml_cuda_op_fwht(ggml_backend_cuda_context & ctx, const ggml_tensor * src, ggml_tensor * dst);
 +
 +bool ggml_cuda_op_fwht_set_rows(ggml_backend_cuda_context & ctx, const ggml_tensor * src, const ggml_tensor * row_ids, ggml_tensor * dst);
+-- 
+2.53.0
+
