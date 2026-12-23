@@ -2,14 +2,28 @@
 
 Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**)
-- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase3_opt3_rc1/`** (**`GSQ-RCO IQ3_S`**, **`3×64K`** `-np 3 -c 196608 -ctk q8_0 -ctv q8_0`, `--load-mode mmap+mlock` with **`0` `mlock` warnings live**, `--prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1`, `--reasoning-budget 3072`) alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). `releases/phase2_opt2_rc1/` and `releases/phase1_opt1_rc1/` are preserved as rollbacks (`run-fleet-glimmer.bak.phase2` / `.bak.phase1`).
-- **Phase 4 Handoff (`Track 4B` `dual_16k` + `Track 4A` `--kv-unified` & 2-Branch Tree):** [`handoff/phase4-hip-opt4-handoff/`](handoff/phase4-hip-opt4-handoff/) ([`PHASE4_HANDOFF.md`](handoff/phase4-hip-opt4-handoff/PHASE4_HANDOFF.md) · [`GOAL_PHASE4_PROMPT.md`](handoff/phase4-hip-opt4-handoff/GOAL_PHASE4_PROMPT.md) · [`state_phase4.json`](handoff/phase4-hip-opt4-handoff/state_phase4.json))
+- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**, **`glimmer15-opt4-rc1`**)
+- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase3_opt3_rc1/`** (**`GSQ-RCO IQ3_S`**, **`3×64K`** `-np 3 -c 196608 -ctk q8_0 -ctv q8_0`, `--load-mode mmap+mlock` with **`0` `mlock` warnings live**, `--prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1`, `--reasoning-budget 3072`) alongside `inkling-2-mini` (`ttl: 600`, launcher `scripts/run-fleet-glimmer`, plugin `~/.hermes/plugins/baki-glimmer-budget/`). `releases/phase4_opt4_rc1/` is **staged & certified** (awaiting operator approval of the unapplied promotion diff in `handoff/PHASE4_REPORT.md`). `releases/phase2_opt2_rc1/` and `releases/phase1_opt1_rc1/` are preserved as rollbacks.
+- **Phase 4 Certified Report (`--kv-unified` + 2-Branch `DFlash-2` Tree Verify):** [`handoff/PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md) · [`runs/phase4/MANIFEST.json`](runs/phase4/MANIFEST.json) · [`runs/phase4/track4b/track4b_summary.json`](runs/phase4/track4b/track4b_summary.json) · [`runs/phase4/track4a/tree_sweep_summary.json`](runs/phase4/track4a/tree_sweep_summary.json)
 - **Phase 3 Certified Report (`IQ3_S` `2×64K` & `3×64K`):** [`handoff/PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md) · [`runs/phase3/MANIFEST.json`](runs/phase3/MANIFEST.json) · `Magnitude QAD IQ3_XXS` eval: [`runs/phase3/mag_qad_eval/`](runs/phase3/mag_qad_eval/)
 - **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
 - **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
-- **Patch Series:** [`patches/0001..0031`](patches/) (`git am` verified exact tree `1f62b9398e8ca9c7479756d41a1c3a2170bd7e0f` on `llama.cpp` `471dec17aa`)
+- **Patch Series:** [`patches/0001..0032`](patches/) (`git am` verified exact tree `b9877e7d55a421c1692a4e2bbf62f2a90b1525f0` on `llama.cpp` `471dec17aa`)
 - **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`7/7` tests PASS)
+
+## Certified Phase 4 Highlights (`glimmer15-opt4-rc1`, `3×64K` `--kv-unified` + `tree_075`, `q8_0/q8_0`)
+
+All **5 certification gates PASS** (`0` spills / `0 B` private, `test-backend-ops` `5,838/5,838` + `test-chat` + `7/7` middleware, counterbalanced `A-B-B-A` vs immutable `phase3_opt3_rc1`, `96K`+`112K` burst needles `6/6`, `triple_48k_stress` `3/3`, 60-min guarded soak `160` cycles / `0` errors / `373/373` passkeys / `21,361` forks (`22.5%` `b1_wins`) / `-9.52 MiB` VRAM drift, `32` patches `git am`-verified exact).
+
+| Metric (`IQ3_S`, `3×64K`) | Phase 3 (`phase3_opt3_rc1`) | **Phase 4 (`phase4_opt4_rc1`)** | Δ |
+|---|---:|---:|---:|
+| **`DFlash-2` 5-Workload `A-B-B-A` Mean** | `133.91 tok/s` | **`140.06 tok/s`** *(5/5 self-det)* | **`+4.60%`** |
+| `code_gen` / `code_edit` (`A-B-B-A`) | `99.57` / `71.97 tok/s` | **`111.20` / `99.50 tok/s`** | **`+11.69%` / `+38.25%`** |
+| `dual_16k sum_tg` / S1 ITL max | `78.83` / `176.43 ms` | **`95.43 tok/s` / `131.22 ms`** (`113.16` p95) | **`+21.1%` / `-45.2 ms`** |
+| Single-Request Burst Ceiling | `64K` | **`112K` (`96K` `3/3` + `112K` `3/3`)** | **`1.75×`** |
+| `triple_48k_stress` (`45.2+45.2+41.6K`) | `3/3`, `1,347.7 MiB` free | **`3/3`, `1,337.9 MiB` free, `37.1` GTT** | `PASS` |
+| `quality60` (20/20/20) | `59/60 @ 177.48 tok/s` | `58/60 @ 179.26 tok/s` *(20/20 reason & tool)* | `+1.78 tok/s` |
+| **60-Min Soak `dual_sum_tg`** | `158.98 tok/s` (`2×64K`) | **`182.48 tok/s` (`3×64K` unified)** | **`+14.8%`** |
 
 ## Certified Phase 3 Highlights (`glimmer15-opt3-rc1`, `2×64K`, `q8_0/q8_0`)
 
@@ -45,9 +59,9 @@ All 5 certification gates **PASS** (ELF `444` audited new/modified kernels / `0`
 
 ## Directory Layout
 
-* `patches/` — 31 clean `llama.cpp` patches (`0001..0031`) off `471dec17aa`
+* `patches/` — 32 clean `llama.cpp` patches (`0001..0032`) off `471dec17aa`
 * `plugins/baki-glimmer-budget/` — Hermes `llm_request` budget, sampling & coding step-budget middleware
-* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `quality_screen.py`, `quality_screen_v2.py`, `quality_screen_v3.py`, `dual_48k_stress.py`, `track3e_extra.py`, `phase1_soak.py`
+* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `diag_dual16k.py`, `unified_burst_needle.py`, `quality_screen.py`, `quality_screen_v2.py`, `quality_screen_v3.py`, `dual_48k_stress.py`, `triple_48k_stress.py`, `track3e_extra.py`, `phase1_soak.py`
 * `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`, `quality_screen_v2.py`
-* `runs/phase0/`, `runs/phase1/`, `runs/phase2/`, `runs/phase3/` — Recorded benchmark JSONs & `MANIFEST.json`
-* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md), and [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md)
+* `runs/phase0/`, `runs/phase1/`, `runs/phase2/`, `runs/phase3/`, `runs/phase4/` — Recorded benchmark JSONs & `MANIFEST.json`
+* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md), [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md), and [`PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md)

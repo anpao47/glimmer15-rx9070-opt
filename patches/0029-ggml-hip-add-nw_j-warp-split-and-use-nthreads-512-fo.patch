@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 2a7715d03003e46e8c2f61dad3b50276382b7d3b Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 19:35:16 -0500
-Subject: [PATCH 29/31] ggml-hip: add nw_j warp split and use nthreads=512 for
+Subject: [PATCH 29/32] ggml-hip: add nw_j warp split and use nthreads=512 for
  RDNA4 MMQ J=128
 
 ---
@@ -265,3 +265,6 @@ index a523b08..7729b9b 100644
                      if constexpr (type == GGML_TYPE_NVFP4) {
                          if (y_scale_used) {
                              value *= y_scale[j];
+-- 
+2.53.0
+

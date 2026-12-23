@@ -1,7 +1,7 @@
 From e5edeccdbdcaf0bd64c0967ff4c0d9cdada10c34 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:35:46 -0500
-Subject: [PATCH 12/20] server: port busy-aware dynamic prefill ITL chunk cap
+Subject: [PATCH 12/32] server: port busy-aware dynamic prefill ITL chunk cap
  (--prefill-itl-target-ms/min-chunk)
 
 ---

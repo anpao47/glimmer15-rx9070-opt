@@ -1,7 +1,7 @@
 From 0743da2851d7b70384ed571607c129ef0b64acc2 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 15:48:35 -0500
-Subject: [PATCH 20/20] server: add draft-time-aware ITL budget, decode-prio
+Subject: [PATCH 20/32] server: add draft-time-aware ITL budget, decode-prio
  interleaving, and draft cap
 
 ---

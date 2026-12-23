@@ -1,0 +1,38 @@
+{
+  "track": "4B",
+  "finding": "No kernel or DFlash-2 co-batching bug. The dual_16k gap (86.7 vs 167.1 soak8k / 129.3 IQ3_XXS) is fully explained by (1) zero decode overlap in standard dual_16k (slot_a decodes at ~27 tok/s during slot_b prefill, then slot_b decodes solo at ~60 tok/s), and (2) prompt-specific DFlash-2 acceptance variance (~1.5/7 accepted on terse prose rch=316-452 vs ~3.5/7 on longer <think> reasoning rch=2373-2520). Step latency at active 2-slot decode is nearly identical on IQ3_S (50.6 ms/step) vs IQ3_XXS (48.1 ms/step).",
+  "optimum_flags": {
+    "spec_draft_batch_slots": 1,
+    "spec_draft_batch_n": 7,
+    "note": "s1_n7 fits 2*(7+1)=16 target tokens in a single p=16 WMMA wave (39.74 ms). Raising batch-n to 11 or 15 spills to a second wave (p=24=57.95ms, p=32=66.89ms), cutting soak_8k_sync from 167.1 -> 133.1-136.1 tok/s (-20%). Lowering to 3 or 5 underfills the wave (123.8 / 143.3 tok/s)."
+  },
+  "itl_140_vs_160": {
+    "140ms": {
+      "s1_itl_max_ms": 152.89,
+      "s1_itl_p95_ms": 140.28,
+      "s2_pp_tps": 515.25,
+      "s1_tg_tps": 27.13
+    },
+    "160ms": {
+      "s1_itl_max_ms": 171.48,
+      "s1_itl_p95_ms": 139.82,
+      "s2_pp_tps": 546.35,
+      "s1_tg_tps": 30.0
+    },
+    "note": "140ms gives 18.6ms tighter s1_itl_max headroom (152.9 vs 171.5ms) while 160ms lifts s2_pp +6.0% (515.3 -> 546.4 tok/s) and s1_tg +10.6% (27.1 -> 30.0 tok/s), both under the 180ms cap."
+  },
+  "rocprofv3_clean": true,
+  "log_warnings": 0,
+  "kernel_changes_needed": false,
+  "bench_d8k_p1_32_ms": {
+    "1": 27.98,
+    "2": 27.66,
+    "4": 33.19,
+    "6": 35.24,
+    "8": 38.77,
+    "12": 36.27,
+    "16": 39.74,
+    "24": 57.95,
+    "32": 66.89
+  }
+}

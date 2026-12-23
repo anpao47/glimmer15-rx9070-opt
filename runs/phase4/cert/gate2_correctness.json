@@ -1,0 +1,21 @@
+{
+  "release": "phase4_opt4_rc1",
+  "head": "333fa56",
+  "test_backend_ops_rocm0": {
+    "ops": ["MUL_MAT", "MUL_MAT_ID", "TOP_K", "SET_ROWS", "RMS_NORM", "SWIGLU"],
+    "passed": 5838,
+    "total": 5838,
+    "backends_passed": "2/2",
+    "pass": true
+  },
+  "test_chat": {
+    "result": "All tests passed!",
+    "pass": true
+  },
+  "test_baki_glimmer_budget_py": {
+    "passed": 7,
+    "total": 7,
+    "pass": true
+  },
+  "pass": true
+}
