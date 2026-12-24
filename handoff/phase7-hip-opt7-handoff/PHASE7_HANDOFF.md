@@ -1,4 +1,4 @@
-# Phase 7 Handoff — `glimmer15-opt7` (Quality `60/60` + `112K` Prefill Polish + Upstream Rebase + Conditional `3×80K`/`4×48K`)
+# Phase 7 Handoff — `glimmer15-opt7` (Quality `60/60` + `112K` Prefill Polish + Upstream Rebase + Conditional `3×80K`)
 
 **Created:** 2026-12-23  
 **Campaign Repo:** `https://github.com/anpao47/glimmer15-baki-opt` (`main`, Phase 6 tag **`glimmer15-opt6-rc1`** at `949884e`)  
@@ -83,14 +83,13 @@ Target the remaining `-3.4%` single-request `112K` prefill gap (`861.40` vs Phas
    - Counterbalanced `A-B-B-A` vs immutable `releases/phase6_opt6_rc1/` (`IQ3_S` `3×64K` + `IQ3_XXS` `2×64K`, `5/5` self-det).
 4. **Safe Maintenance Cleanup:** Once `build-hip-opt7/` is verified working, optionally remove superseded `build-hip-opt5/` (`429M`) and `build-hip-opt6/` (`448M`). Strictly preserve `releases/phase1..6/`, `build-hip/`, and `build-vk/`.
 
-### Track 7D — Conditional Context / Slot Capacity Expansion (`3×80K` / `4×48K`) *(Item 1)*
+### Track 7D — Conditional Context Capacity Expansion (`3×80K`) *(Item 1)*
 > [!IMPORTANT]
 > **Explicit Headroom Gate:** Run Track 7D **ONLY IF** post-Track-7A/7B `3×64K` unified peak stress (`triple_48k_stress` / `burst_needle`) still has **`vram_free_min >= 1,400 MiB`** (`>= +200 MiB` margin above the `1,200 MiB` safety floor). If Track 7A's hybrid quant consumed the freed headroom (`vram_free_min < 1,400 MiB`), **SKIP Track 7D cleanly** and record `"deferred: headroom consumed by Track 7A quality push"`.
 
 If headroom permits, evaluate:
 1. **`3×80K` unified** (`-np 3 -c 245760 --kv-unified -ctk q8_0 -ctv q8_0`): loaded free, `triple_48k_stress` (plus `triple_64k` / `128K` burst needle if safe), `vram_free_min >= 1,200 MiB`, `GTT < 100 MiB`, zero decode/ITL regression.
-2. **`4×48K` unified** (`-np 4 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0`): 4-slot concurrency stability, ITL tail `<= 180 ms`, `vram_free_min >= 1,200 MiB`.
-- Adopt a new context/slot profile only if every memory, GTT, thermal, passkey, and ITL gate passes; otherwise retain `3×64K` (`196,608`).
+- Adopt `3×80K` only if every memory, GTT, thermal, passkey, and ITL gate passes; otherwise retain `3×64K` (`196,608`).
 
 ### Track 7E — 5-Gate Certification (`glimmer15-opt7-rc1`) & Release Prep
 1. Stage immutable `releases/phase7_opt7_rc1/bin/` + `bin/`-prefixed `candidate_bin_SHA256SUMS` (10-artifact set including `libllama-bench-impl.so`).

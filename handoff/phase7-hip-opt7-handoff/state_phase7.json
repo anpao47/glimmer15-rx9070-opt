@@ -122,7 +122,7 @@
     "7A: Quality push (58/60 -> 59-60/60) via BF16/FP16 selective higher-precision hybrid quant (if source weights obtainable within RX 9070 16 GiB budget) and/or baki-glimmer-budget coding-turn policy",
     "7B: 112K prefill polish (861.40 -> 900+ tok/s) via swz=true LDS writes for Q8_0 dequant loads or bounded <=16 MiB prefill FP16 staging tile",
     "7C: Upstream llama.cpp rebase (from 471dec17aa onto current pinned upstream master) + optional retirement of superseded build-hip-opt5/build-hip-opt6 trees",
-    "7D (CONDITIONAL): Context/slot capacity expansion (3x80K = -c 245760 -np 3 and 4x48K = -c 196608 -np 4) ONLY IF post-7A/7B 3x64K peak stress vram_free_min >= 1400 MiB",
+    "7D (CONDITIONAL): Context capacity expansion (3x80K = -c 245760 -np 3) ONLY IF post-7A/7B 3x64K peak stress vram_free_min >= 1400 MiB",
     "7E: 5-gate certification (glimmer15-opt7-rc1), 60-min guarded soak, patch export, MANIFEST.json, PHASE7_REPORT.md, unapplied promotion diff from phase6_opt6_rc1"
   ]
 }
