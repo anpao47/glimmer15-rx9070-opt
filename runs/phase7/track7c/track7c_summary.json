@@ -1,0 +1,63 @@
+{
+  "track": "7C",
+  "status": "GO (rebased 37 patches cleanly onto upstream 1d113fe)",
+  "old_upstream_sha": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+  "new_upstream_sha": "1d113fe07aaf9ab8cd2348b386df10c6df711374",
+  "phase7_branch": "glimmer15-opt7",
+  "phase7_head_sha": "47fc772fc0ebf385772cd7eac7dcf50b011d764b",
+  "patch_count": 37,
+  "conflicts_resolved": [
+    "0018 (fusion.cu): kept RDNA4 sibling MMVQ pair fusion ahead of upstream ggml_cuda_try_fuse_mul_mat_vec_q_group",
+    "0032 (server-context.cpp): kept both upstream server_media* media and id_slot_extra (incl. nullptr in add_shared)",
+    "0036 (fattn-tile.cuh): merged upstream constexpr DKQ guards with use_kv_rows dispatch"
+  ],
+  "extra_upstream_win": "1d113fe (device DFlash target feature gather) freed +34.61 MiB VRAM on IQ3_S 3x64K and +34.89 MiB on IQ3_XXS 2x64K",
+  "gate1_elf": {
+    "audited_total": 369,
+    "live_audited": 354,
+    "real_spills": 0
+  },
+  "gate2_backend_ops": "11112/11112 OK",
+  "gate2_test_chat": "All tests passed!",
+  "abba_vs_phase6": {
+    "iq3s": {
+      "mean_p6": 139.06,
+      "mean_p7": 138.84,
+      "delta_pct": -0.15,
+      "det_p6": "5/5",
+      "det_p7": "5/5",
+      "vram_free_p6": 1450.41,
+      "vram_free_p7": 1485.02
+    },
+    "iq3xxs": {
+      "mean_p6": 143.78,
+      "mean_p7": 143.79,
+      "delta_pct": 0.01,
+      "det_p6": "5/5",
+      "det_p7": "5/5",
+      "vram_free_p6": 2821.25,
+      "vram_free_p7": 2856.14
+    },
+    "hyb7a": {
+      "mean_p7": 146.22,
+      "det_p7": "5/5",
+      "vram_free_p7": 1350.62,
+      "per_workload": {
+        "code_gen": 96.39,
+        "code_edit": 125.67,
+        "reason_low": 135.03,
+        "reason_med": 106.62,
+        "json_structured": 267.37
+      }
+    }
+  },
+  "retired_build_dirs": [
+    "build-hip-opt5",
+    "build-hip-opt6"
+  ],
+  "preserved_dirs": [
+    "releases/phase1..6",
+    "build-hip",
+    "build-vk"
+  ]
+}

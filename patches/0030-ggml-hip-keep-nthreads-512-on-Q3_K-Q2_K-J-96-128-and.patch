@@ -1,7 +1,7 @@
-From 3af18d26a122490cf151f80b75844200c6ede7e3 Mon Sep 17 00:00:00 2001
+From 0f156477b5bb2cf78017f348d04af723f7e22ede Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 19:42:23 -0500
-Subject: [PATCH 30/36] ggml-hip: keep nthreads=512 on Q3_K/Q2_K (J=96,128) and
+Subject: [PATCH 30/37] ggml-hip: keep nthreads=512 on Q3_K/Q2_K (J=96,128) and
  256 on IQ*/Q8_0
 
 ---

@@ -1,0 +1,20 @@
+{
+  "track": "7D",
+  "status": "deferred: headroom consumed by Track 7A quality push",
+  "target_evaluated": "3x80K unified (-np 3 -c 245760)",
+  "retained_config": "3x64K unified (-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0)",
+  "gate_threshold_vram_free_min_mib": 1400.0,
+  "post_7a_primary_model": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf",
+  "post_7a_triple_48k_vram_free_min_mib": 1317.54,
+  "post_7b_stock_iq3s_triple_48k_vram_free_min_mib": 1450.82,
+  "kv_delta_math": {
+    "extra_tokens": 49152,
+    "full_attn_layers": 13,
+    "q8_0_kv_bytes_per_tok_per_layer": 544,
+    "theoretical_kv_delta_mib": 331.5,
+    "projected_stock_iq3s_vram_free_min_mib": 1119.3,
+    "projected_hyb7a_vram_free_min_mib": 986.0,
+    "safety_floor_mib": 1200.0,
+    "note": "Even on stock IQ3_S, +331.5 MiB KV delta reduces free VRAM below the 1,200 MiB safety floor."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "iq3s": {
+    "mean_p6": 139.06,
+    "mean_p7": 138.84,
+    "delta_pct": -0.15,
+    "det_p6": "5/5",
+    "det_p7": "5/5",
+    "vram_free_p6": 1450.41,
+    "vram_free_p7": 1485.02
+  },
+  "iq3xxs": {
+    "mean_p6": 143.78,
+    "mean_p7": 143.79,
+    "delta_pct": 0.01,
+    "det_p6": "5/5",
+    "det_p7": "5/5",
+    "vram_free_p6": 2821.25,
+    "vram_free_p7": 2856.14
+  },
+  "hyb7a": {
+    "mean_p7": 146.22,
+    "det_p7": "5/5",
+    "vram_free_p7": 1350.62,
+    "per_workload": {
+      "code_gen": 96.39,
+      "code_edit": 125.67,
+      "reason_low": 135.03,
+      "reason_med": 106.62,
+      "json_structured": 267.37
+    }
+  }
+}

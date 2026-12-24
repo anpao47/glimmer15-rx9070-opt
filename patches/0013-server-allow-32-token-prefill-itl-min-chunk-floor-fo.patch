@@ -1,7 +1,7 @@
-From f7e85635399995beff7433d0f917c786f48b2ac7 Mon Sep 17 00:00:00 2001
+From 6ff4a939d1ca0a6cccbe042a94f5ed04f69ef52d Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:50:32 -0500
-Subject: [PATCH 13/36] server: allow 32-token prefill-itl-min-chunk floor for
+Subject: [PATCH 13/37] server: allow 32-token prefill-itl-min-chunk floor for
  dense <=200ms ITL cap
 
 ---
@@ -10,7 +10,7 @@ Subject: [PATCH 13/36] server: allow 32-token prefill-itl-min-chunk floor for
  2 files changed, 4 insertions(+), 4 deletions(-)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 5894159..5584819 100644
+index 6c2f1f3..f740e40 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -2672,8 +2672,8 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
@@ -25,10 +25,10 @@ index 5894159..5584819 100644
              params.prefill_itl_min_chunk = value;
          }
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index de52c66..dd0f8b9 100644
+index 607bb47..4bbcc78 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -4297,10 +4297,10 @@ private:
+@@ -4293,10 +4293,10 @@ private:
          int32_t n_batch_prompt_limit = n_batch;
          if (has_decoding_slots && params_base.prefill_itl_target_ms > 0) {
              int32_t cap = (int32_t) (ewma_prefill_tok_s * (params_base.prefill_itl_target_ms / 1000.0));

@@ -1,7 +1,7 @@
-From e5edeccdbdcaf0bd64c0967ff4c0d9cdada10c34 Mon Sep 17 00:00:00 2001
+From 2833efb3156b0aefab11b1a13a3351fab800fa68 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:35:46 -0500
-Subject: [PATCH 12/36] server: port busy-aware dynamic prefill ITL chunk cap
+Subject: [PATCH 12/37] server: port busy-aware dynamic prefill ITL chunk cap
  (--prefill-itl-target-ms/min-chunk)
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH 12/36] server: port busy-aware dynamic prefill ITL chunk cap
  3 files changed, 59 insertions(+), 5 deletions(-)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 1185f51..5894159 100644
+index 890ac32..6c2f1f3 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -2658,6 +2658,26 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
@@ -42,7 +42,7 @@ index 1185f51..5894159 100644
          {"-mm", "--mmproj"}, "FILE",
          "path to a multimodal projector file. see tools/mtmd/README.md\n"
 diff --git a/common/common.h b/common/common.h
-index 5e4de56..948d444 100644
+index 52e8736..3c387bf 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -692,6 +692,8 @@ struct common_params {
@@ -55,10 +55,10 @@ index 5e4de56..948d444 100644
      int32_t cache_disk_max_size_mib = -1;       // -1 = no limit
      int32_t cache_disk_min_tokens = 1024;          // shorter prompts are not saved to disk
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index dffebc9..de52c66 100644
+index f554d7f..607bb47 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1119,6 +1119,8 @@ public:
+@@ -1117,6 +1117,8 @@ public:
      mtmd_helper_init_opt init_opt = mtmd_helper_init_opt_default();
      const llama_vocab * vocab = nullptr;
  
@@ -67,7 +67,7 @@ index dffebc9..de52c66 100644
      // prompt of the "asr" chat template, for live ASR
      llama_tokens asr_prompt;
  
-@@ -4291,12 +4293,22 @@ private:
+@@ -4287,12 +4289,22 @@ private:
          auto & alora_scale       = batch.alora_scale;
          auto & alora_disabled_id = batch.alora_disabled_id;
  
@@ -93,7 +93,7 @@ index dffebc9..de52c66 100644
                      return; // batch is full, skip remaining slots
                  }
  
-@@ -4785,7 +4797,7 @@ private:
+@@ -4781,7 +4793,7 @@ private:
                      const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
  
                      // add prompt tokens for processing in the current batch
@@ -102,7 +102,7 @@ index dffebc9..de52c66 100644
                          // get next token to process
                          llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
                          if (cur_tok == LLAMA_TOKEN_NULL) {
-@@ -5088,12 +5100,20 @@ private:
+@@ -5082,12 +5094,20 @@ private:
          }
  
          bool has_output = false;
@@ -123,7 +123,7 @@ index dffebc9..de52c66 100644
          int ret = 0;
          queue_tasks.yield_to_queue([&]() {
              ret = llama_process(ctx_tgt, LLAMA_PROCESS_TYPE_DECODE, batch.view.get());
-@@ -5165,6 +5185,13 @@ private:
+@@ -5159,6 +5179,13 @@ private:
          } else {
              // success, apply batch metrics
              metrics_post_decode(off, batch.view.size(), has_output);
@@ -137,7 +137,7 @@ index dffebc9..de52c66 100644
          }
  
          // TODO: avoid restoring the draft context and re-evaluating the drafted tokens when not needed [TAG_SPEC_AVOID_DRAFT_REEVAL]
-@@ -5520,7 +5547,12 @@ private:
+@@ -5514,7 +5541,12 @@ private:
          if (n_prompt_queued == 0) {
              return;
          }

@@ -1,7 +1,7 @@
-From 06c1c5d0c68f0c45d7593b493bf4dfbc794f2e3d Mon Sep 17 00:00:00 2001
+From d6f7c7cf627b8bb8103241a6eca1b8fd00b8c82f Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 19:08:00 -0500
-Subject: [PATCH 23/36] ggml-hip: increase RDNA4 mul_mat_q_few_wmma nwarps 4 ->
+Subject: [PATCH 23/37] ggml-hip: increase RDNA4 mul_mat_q_few_wmma nwarps 4 ->
  8
 
 ---

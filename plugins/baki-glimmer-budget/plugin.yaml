@@ -80,3 +80,7 @@ config_schema:
     type: int
     default: 20
     description: "Completed tool-call step threshold within a single coding turn for opt-in effort escalation."
+  coding_turn_min_effort:
+    type: str
+    default: "off"
+    description: "Opt-in minimum reasoning_effort floor for coding turns (tools or standalone code prompts): 'off', 'medium', or 'high'. Lifting low->medium also applies medium_budget_tokens (3072) and greedy temperature guard (0.6/0.95)."

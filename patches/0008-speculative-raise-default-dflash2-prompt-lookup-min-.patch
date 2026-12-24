@@ -1,7 +1,7 @@
-From 9ed46ea72dc3d16d2b996f76504b0372d5a14abc Mon Sep 17 00:00:00 2001
+From fb942014ed4e0f1b71f462c8d18a94138a208b51 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:16:53 -0500
-Subject: [PATCH 08/36] speculative: raise default dflash2 prompt-lookup min to
+Subject: [PATCH 08/37] speculative: raise default dflash2 prompt-lookup min to
  16
 
 ---
@@ -9,7 +9,7 @@ Subject: [PATCH 08/36] speculative: raise default dflash2 prompt-lookup min to
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/common/common.h b/common/common.h
-index 2e9135a..5e4de56 100644
+index beba0cb..52e8736 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -351,7 +351,7 @@ struct common_params_speculative_draft {

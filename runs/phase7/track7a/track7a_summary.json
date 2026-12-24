@@ -1,0 +1,130 @@
+{
+  "track": "7A",
+  "status": "GO (Path 7A-1 hyb7a.gguf + Path 7A-2 repo-only baki-glimmer-budget policy)",
+  "probe_7a0": {
+    "hard_code_expr_eval": {
+      "low_t0": false,
+      "med_t0": true,
+      "med_t06_s42": true,
+      "med_t06_s123": true,
+      "high_t06_s42": true
+    },
+    "hard_code_interval_subtract": {
+      "low_t0": false,
+      "med_t0": false,
+      "med_t06_s42": false,
+      "med_t06_s123": true,
+      "high_t06_s42": false
+    }
+  },
+  "path_7a1_hyb7a": {
+    "model": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf",
+    "sha256": "66852abe94b915c4e8b9878c2c8cb84973e8121006244e237bdf9785c60eb5a4",
+    "delta_mib": 136.37,
+    "upgraded_tensors": 10,
+    "quality60_base": {
+      "coding": {
+        "passed": 19,
+        "total": 20,
+        "mean_tg_tps": 178.88
+      },
+      "reasoning": {
+        "passed": 20,
+        "total": 20,
+        "mean_tg_tps": 133.22
+      },
+      "tool_call": {
+        "passed": 20,
+        "total": 20,
+        "mean_tg_tps": 233.32
+      },
+      "orig18_passed": 20,
+      "orig18_total": 18,
+      "v2_36_passed": 36,
+      "v2_36_total": 34,
+      "hard24_passed": 23,
+      "hard24_total": 24,
+      "overall_passed": 59,
+      "overall_total": 60,
+      "overall_mean_tg_tps": 181.81
+    },
+    "quality60_vram_free_min_mib": 1332.77,
+    "triple_48k": {
+      "pass": true,
+      "loaded_free_mib": 1538.64,
+      "vram_free_min_mib": 1317.54,
+      "gtt_max_mib": 37.02,
+      "junction_max_c": 86.0,
+      "pp_tps": [
+        448.14,
+        828.94,
+        951.57
+      ]
+    },
+    "burst_needle": {
+      "pass": true,
+      "vram_free_min_mib": 1324.36,
+      "gtt_max_mib": 37.09,
+      "junction_max_c": 86.0,
+      "depths": null
+    },
+    "dflash_sweep_5w": {
+      "mean_tg_tps": 146.68,
+      "per_workload": {
+        "code_gen": {
+          "tg_tps": 96.45,
+          "draft_accept_rate": 0.2835
+        },
+        "code_edit": {
+          "tg_tps": 125.86,
+          "draft_accept_rate": 0.3738
+        },
+        "reason_low": {
+          "tg_tps": 135.64,
+          "draft_accept_rate": 0.3979
+        },
+        "reason_med": {
+          "tg_tps": 106.94,
+          "draft_accept_rate": 0.3204
+        },
+        "json_structured": {
+          "tg_tps": 268.5,
+          "draft_accept_rate": 0.7504
+        }
+      },
+      "vram_free_min_mib": 1316.57
+    }
+  },
+  "path_7a2_budget_policy": {
+    "repo_only": true,
+    "live_hermes_untouched": true,
+    "unit_tests": "10/10 OK",
+    "prompt_detector_precision_recall": "20/20 coding, 0/40 false positives",
+    "quality60_policy": {
+      "coding": {
+        "passed": 19,
+        "total": 20,
+        "mean_tg_tps": 137.55
+      },
+      "reasoning": {
+        "passed": 20,
+        "total": 20,
+        "mean_tg_tps": 133.8
+      },
+      "tool_call": {
+        "passed": 20,
+        "total": 20,
+        "mean_tg_tps": 230.65
+      },
+      "overall_passed": 59,
+      "overall_total": 60,
+      "overall_mean_tg_tps": 167.33
+    },
+    "quality60_vram_free_min_mib": 1465.01
+  },
+  "post_7a_vram_free_min_mib": {
+    "hyb7a_3x64k_triple_48k": 1317.54,
+    "stock_iq3s_plus_7a2_policy": 1465.01
+  },
+  "track_7d_gate_note": "hyb7a.gguf vram_free_min=1317.54 MiB < 1400 MiB Track 7D threshold; Track 7D will be deferred cleanly if hyb7a remains primary."
+}

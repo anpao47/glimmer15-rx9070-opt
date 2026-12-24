@@ -1,7 +1,7 @@
-From 6771a04ed554874fa11e170aa1bf246a0b4d3a2f Mon Sep 17 00:00:00 2001
+From 1230724255607251bf019779940b8cd6f8d157ba Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 14:58:59 -0500
-Subject: [PATCH 19/36] ggml-hip: fuse DFlash-2 (Q4_K,Q4_K) WMMA SwiGLU and
+Subject: [PATCH 19/37] ggml-hip: fuse DFlash-2 (Q4_K,Q4_K) WMMA SwiGLU and
  lower RDNA4 min_ncols to 5
 
 ---
@@ -10,10 +10,10 @@ Subject: [PATCH 19/36] ggml-hip: fuse DFlash-2 (Q4_K,Q4_K) WMMA SwiGLU and
  2 files changed, 27 insertions(+), 25 deletions(-)
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index b69ae95..8d6de40 100644
+index 3a5bd08..9bae1d4 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2536,6 +2536,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2647,6 +2647,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
                  break;
              }
  
@@ -27,7 +27,7 @@ index b69ae95..8d6de40 100644
              if (ggml_cuda_should_fuse_mmvq_mixed_swiglu(up, gate, glu, ggml_cuda_info().devices[cuda_ctx->device].cc)) {
                  ggml_cuda_mul_mat_vec_q_mixed_swiglu(*cuda_ctx, up, gate, glu);
                  fused_mul_mat_vec = true;
-@@ -2557,13 +2564,6 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2668,13 +2675,6 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
                  break;
              }
  

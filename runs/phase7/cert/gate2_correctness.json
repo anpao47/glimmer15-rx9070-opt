@@ -1,0 +1,17 @@
+{
+  "gate": "gate2_correctness",
+  "pass": true,
+  "test_backend_ops_rocm0": "11112/11112 (2/2 backends OK)",
+  "ops": [
+    "MUL_MAT",
+    "MUL_MAT_ID",
+    "TOP_K",
+    "SET_ROWS",
+    "RMS_NORM",
+    "SWIGLU",
+    "FLASH_ATTN_EXT"
+  ],
+  "note": "+523 net tests over Phase 6 (10589 -> 11112) from upstream llama.cpp rebase (1d113fe07aaf9ab8cd2348b386df10c6df711374) and Track 7B-2 packed chunked FP16 staging for Q8_0/Q8_0 RDNA4 prefill",
+  "test_chat": "All tests passed!",
+  "test_baki_glimmer_budget_py": "10/10 OK"
+}

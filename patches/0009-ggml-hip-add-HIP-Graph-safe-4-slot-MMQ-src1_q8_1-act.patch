@@ -1,7 +1,7 @@
-From 5dfe0e996ddf1673e8d78fb62189723b038956d3 Mon Sep 17 00:00:00 2001
+From 859901de3640e5078a0adf0f5765082b6a146594 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:22:20 -0500
-Subject: [PATCH 09/36] ggml-hip: add HIP-Graph-safe 4-slot MMQ src1_q8_1
+Subject: [PATCH 09/37] ggml-hip: add HIP-Graph-safe 4-slot MMQ src1_q8_1
  activation reuse cache
 
 ---
@@ -77,7 +77,7 @@ index 1ebd9b6..cb2fc03 100644
      // Map from first_node_ptr to cuda_graph - allows multiple graphs per context
      // when the computation is split across CPU/GPU (e.g., with --n-cpu-moe)
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index ff3f6e1..f742950 100644
+index d1e04ad..4dcac70 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
 @@ -1022,10 +1022,56 @@ static std::mutex ggml_cuda_lock;
@@ -137,7 +137,7 @@ index ff3f6e1..f742950 100644
      if (copy_event != nullptr) {
          CUDA_CHECK(cudaEventDestroy(copy_event));
      }
-@@ -2764,6 +2810,17 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
+@@ -2794,6 +2840,17 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                  stream_ctx.concurrent_events.clear();
              }
  
@@ -155,7 +155,7 @@ index ff3f6e1..f742950 100644
              for (int i = 0; i < cgraph->n_nodes; i++) {
                  ggml_tensor * node = cgraph->nodes[i];
  #ifdef USE_CUDA_GRAPH
-@@ -2825,6 +2882,13 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
+@@ -2855,6 +2912,13 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                  }
  
                  if (nodes_to_skip != 0) {
@@ -169,7 +169,7 @@ index ff3f6e1..f742950 100644
  #ifdef GGML_CUDA_DEBUG
                      const int last_fused = i + nodes_to_skip;
                      GGML_LOG_INFO("nodes_fused: %d, first: %s (%s), last: %s (%s)\n",
-@@ -2857,6 +2921,8 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
+@@ -2887,6 +2951,8 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                  }
                  GGML_ASSERT(ok);
  
@@ -178,7 +178,7 @@ index ff3f6e1..f742950 100644
                  if (!is_concurrent_event_active) {
                      try_launch_concurrent_event(node);
                 }
-@@ -2978,6 +3044,7 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend,
+@@ -3008,6 +3074,7 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend,
  
      // [TAG_CONVERT_SCRATCH]
      cuda_ctx->convert_scratch_clear();
@@ -187,7 +187,7 @@ index ff3f6e1..f742950 100644
      return GGML_STATUS_SUCCESS;
  }
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index a6bb984..f7195cc 100644
+index 47bbb39..936b72a 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -287,31 +287,108 @@ void ggml_cuda_mul_mat_q(

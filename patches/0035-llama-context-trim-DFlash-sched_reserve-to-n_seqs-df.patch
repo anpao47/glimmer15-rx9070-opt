@@ -1,7 +1,7 @@
-From cd48cc741dc5cdb56bddeddb30e883f707da9917 Mon Sep 17 00:00:00 2001
+From 78301e524c9f026023a7a2a58cf09c5c6aab6896 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Wed, 23 Dec 2026 15:20:21 -0500
-Subject: [PATCH 35/36] llama-context: trim DFlash sched_reserve to n_seqs *
+Subject: [PATCH 35/37] llama-context: trim DFlash sched_reserve to n_seqs *
  dflash_block_size
 
 ---
@@ -9,10 +9,10 @@ Subject: [PATCH 35/36] llama-context: trim DFlash sched_reserve to n_seqs *
  1 file changed, 8 insertions(+), 4 deletions(-)
 
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 53b40d6..1db58e1 100644
+index 193b886..a182dc8 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -1100,11 +1100,15 @@ void llama_context::sched_reserve() {
+@@ -1115,11 +1115,15 @@ void llama_context::sched_reserve() {
      int n_inputs_tg        = -1;
      int n_input_tensors_tg = -1;
  
@@ -30,7 +30,7 @@ index 53b40d6..1db58e1 100644
                  model.no_alloc(), model.no_alloc() ? backend_buf_exp_size.data() : nullptr);
          if (!gf) {
              if (cparams.pipeline_parallel) {
-@@ -1115,7 +1119,7 @@ void llama_context::sched_reserve() {
+@@ -1130,7 +1134,7 @@ void llama_context::sched_reserve() {
                      /*.parallel   =*/ false,
                      /*.op_offload =*/ cparams.op_offload,
                  });
@@ -39,7 +39,7 @@ index 53b40d6..1db58e1 100644
              }
              if (!gf) {
                  throw std::runtime_error("failed to allocate compute pp buffers");
-@@ -1177,7 +1181,7 @@ void llama_context::sched_reserve() {
+@@ -1192,7 +1196,7 @@ void llama_context::sched_reserve() {
                  gf = graph_reserve(n_tokens, 1,      n_outputs_pp, mctx.get(), model.no_alloc());
                  break;
              default:

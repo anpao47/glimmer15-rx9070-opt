@@ -1,7 +1,7 @@
-From 2b7b125ebea9dda7742d5922cdecab9c74f8767f Mon Sep 17 00:00:00 2001
+From f7571a87e65133504c204aa6532fb6f98e9dfcd0 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 11:19:44 -0500
-Subject: [PATCH 02/36] ggml-cuda: add direct exact IQ1_M MMQ kernel (Q3_K
+Subject: [PATCH 02/37] ggml-cuda: add direct exact IQ1_M MMQ kernel (Q3_K
  16-elem SRAM layout)
 
 ---
@@ -349,7 +349,7 @@ index 2e91131..d1a51a7 100644
          const char * __restrict__ x, const char * __restrict__ x_gate, int * __restrict__ x_tile, const int kbx0, const int i_max, const int stride) {
      GGML_UNUSED(x_gate);
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 316a1c0..a6bb984 100644
+index ee3de2a..47bbb39 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -56,6 +56,9 @@ static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, con

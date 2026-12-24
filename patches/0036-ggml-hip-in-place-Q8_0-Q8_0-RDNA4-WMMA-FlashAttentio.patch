@@ -1,20 +1,20 @@
-From 8b4e7ffe3e28c6ac4b7372672c917c9cd4851b6d Mon Sep 17 00:00:00 2001
+From 47da5f4999327ae4738bbb1bf3fabcd9d4c5ea18 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Wed, 23 Dec 2026 16:46:36 -0500
-Subject: [PATCH 36/36] ggml-hip: in-place Q8_0/Q8_0 RDNA4 WMMA FlashAttention
+Subject: [PATCH 36/37] ggml-hip: in-place Q8_0/Q8_0 RDNA4 WMMA FlashAttention
  with kv_rows
 
 ---
  ggml/src/ggml-cuda/fattn-common.cuh           |  27 ++
  ggml/src/ggml-cuda/fattn-mma-f16.cuh          | 254 +++++++++++-------
  ggml/src/ggml-cuda/fattn-tile.cu              |   3 +-
- ggml/src/ggml-cuda/fattn-tile.cuh             |  41 +--
+ ggml/src/ggml-cuda/fattn-tile.cuh             |  48 +++-
  ggml/src/ggml-cuda/fattn.cu                   |  55 +++-
  ...ttn-mma-f16-instance-q8_0-q8_0-ncols2_1.cu |   7 +
  ...ttn-mma-f16-instance-q8_0-q8_0-ncols2_2.cu |   7 +
  ...ttn-mma-f16-instance-q8_0-q8_0-ncols2_4.cu |   7 +
  ...ttn-mma-f16-instance-q8_0-q8_0-ncols2_8.cu |   7 +
- 9 files changed, 288 insertions(+), 120 deletions(-)
+ 9 files changed, 299 insertions(+), 116 deletions(-)
  create mode 100644 ggml/src/ggml-cuda/template-instances/fattn-mma-f16-instance-q8_0-q8_0-ncols2_1.cu
  create mode 100644 ggml/src/ggml-cuda/template-instances/fattn-mma-f16-instance-q8_0-q8_0-ncols2_2.cu
  create mode 100644 ggml/src/ggml-cuda/template-instances/fattn-mma-f16-instance-q8_0-q8_0-ncols2_4.cu
@@ -59,7 +59,7 @@ index 6c1ec0b..edc74c8 100644
      ggml_cuda_memcpy_1<ne, 2>(qs, x[ib].qs + iqs);
  
 diff --git a/ggml/src/ggml-cuda/fattn-mma-f16.cuh b/ggml/src/ggml-cuda/fattn-mma-f16.cuh
-index 52f6e74..c753870 100644
+index 8549761..2ba82f4 100644
 --- a/ggml/src/ggml-cuda/fattn-mma-f16.cuh
 +++ b/ggml/src/ggml-cuda/fattn-mma-f16.cuh
 @@ -145,7 +145,12 @@ static constexpr __host__ __device__ fattn_mma_config ggml_cuda_fattn_mma_get_co
@@ -480,7 +480,7 @@ index 52f6e74..c753870 100644
          if (ggml_flash_attn_ext_bias_is_indexed(dst)) {
              ggml_cuda_flash_attn_ext_mma_f16_case_impl<DKQ, DV, ncols1, ncols2, type_K, type_V, true>(ctx, dst);
              return;
-@@ -2373,3 +2417,17 @@ extern DECL_FATTN_MMA_F16_CASE(576, 512,  8,  4, GGML_TYPE_F16, GGML_TYPE_F16);
+@@ -2390,3 +2434,17 @@ extern DECL_FATTN_MMA_F16_CASE(576, 512,  8,  4, GGML_TYPE_F16, GGML_TYPE_F16);
  extern DECL_FATTN_MMA_F16_CASE(576, 512, 16,  4, GGML_TYPE_F16, GGML_TYPE_F16);
  extern DECL_FATTN_MMA_F16_CASE(576, 512,  1, 32, GGML_TYPE_F16, GGML_TYPE_F16);
  extern DECL_FATTN_MMA_F16_CASE(576, 512,  2, 32, GGML_TYPE_F16, GGML_TYPE_F16);
@@ -513,7 +513,7 @@ index b9617e9..9b5dad4 100644
      int ncols = std::max(ncols2, 2);
      while (ncols < 64 && ncols < Q->ne[1]*ncols2) {
 diff --git a/ggml/src/ggml-cuda/fattn-tile.cuh b/ggml/src/ggml-cuda/fattn-tile.cuh
-index 4358ddc..83ff5fa 100644
+index f57d23c..f3ffa12 100644
 --- a/ggml/src/ggml-cuda/fattn-tile.cuh
 +++ b/ggml/src/ggml-cuda/fattn-tile.cuh
 @@ -446,7 +446,7 @@ bool ggml_cuda_flash_attn_ext_tile_shall_use_sparse(const int cc, const ggml_ten
@@ -608,46 +608,60 @@ index 4358ddc..83ff5fa 100644
  
      if constexpr (DKQ == 64 || DKQ == 128) {
          if (ggml_flash_attn_ext_bias_is_indexed(dst)) {
-@@ -1361,23 +1362,33 @@ static void launch_fattn_tile_switch_ncols2(ggml_backend_cuda_context & ctx, ggm
+@@ -1361,13 +1362,26 @@ static void launch_fattn_tile_switch_ncols2(ggml_backend_cuda_context & ctx, ggm
      }
  
      if constexpr (DKQ <= 512 && DKQ != 320 && DKQ != 192) {
 +        const bool use_kv_rows = dst->src[5] != nullptr;
-+        auto dispatch_nc2 = [&]<int nc2>() {
-+            if constexpr (DKQ == 64 || DKQ == 128 || DKQ == 256) {
-+                if (use_kv_rows) {
-+                    launch_fattn_tile_switch_ncols1<DKQ, DV, nc2, use_logit_softcap, type_K, type_V, false, true>(ctx, dst);
-+                    return;
+         if constexpr (DKQ == 64 || DKQ == 80 || DKQ == 128 || DKQ == 256 || DKQ == 512) {
+             if (use_gqa_opt && gqa_ratio % 8 == 0) {
++                if constexpr (DKQ == 64 || DKQ == 128 || DKQ == 256) {
++                    if (use_kv_rows) {
++                        launch_fattn_tile_switch_ncols1<DKQ, DV, 8, use_logit_softcap, type_K, type_V, false, true>(ctx, dst);
++                        return;
++                    }
 +                }
-+            }
-+            launch_fattn_tile_switch_ncols1<DKQ, DV, nc2, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
-+        };
-         if (use_gqa_opt && gqa_ratio % 8 == 0) {
--            launch_fattn_tile_switch_ncols1<DKQ, DV, 8, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
-+            dispatch_nc2.template operator()<8>();
-             return;
-         }
+                 launch_fattn_tile_switch_ncols1<DKQ, DV, 8, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
+                 return;
+             }
  
-         if (use_gqa_opt && gqa_ratio % 4 == 0) {
--            launch_fattn_tile_switch_ncols1<DKQ, DV, 4, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
-+            dispatch_nc2.template operator()<4>();
-             return;
-         }
+             if (use_gqa_opt && gqa_ratio % 4 == 0) {
++                if constexpr (DKQ == 64 || DKQ == 128 || DKQ == 256) {
++                    if (use_kv_rows) {
++                        launch_fattn_tile_switch_ncols1<DKQ, DV, 4, use_logit_softcap, type_K, type_V, false, true>(ctx, dst);
++                        return;
++                    }
++                }
+                 launch_fattn_tile_switch_ncols1<DKQ, DV, 4, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
+                 return;
+             }
+@@ -1375,12 +1389,24 @@ static void launch_fattn_tile_switch_ncols2(ggml_backend_cuda_context & ctx, ggm
  
-         if (use_gqa_opt && gqa_ratio % 2 == 0) {
--            launch_fattn_tile_switch_ncols1<DKQ, DV, 2, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
-+            dispatch_nc2.template operator()<2>();
-             return;
+         if constexpr (DKQ == 64 || DKQ == 96 || DKQ == 128 || DKQ == 256 || DKQ == 512) {
+             if (use_gqa_opt && gqa_ratio % 2 == 0) {
++                if constexpr (DKQ == 64 || DKQ == 128 || DKQ == 256) {
++                    if (use_kv_rows) {
++                        launch_fattn_tile_switch_ncols1<DKQ, DV, 2, use_logit_softcap, type_K, type_V, false, true>(ctx, dst);
++                        return;
++                    }
++                }
+                 launch_fattn_tile_switch_ncols1<DKQ, DV, 2, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
+                 return;
+             }
          }
  
          if constexpr (DV <= 256) {
--            launch_fattn_tile_switch_ncols1<DKQ, DV, 1, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
-+            dispatch_nc2.template operator()<1>();
++            if constexpr (DKQ == 64 || DKQ == 128 || DKQ == 256) {
++                if (use_kv_rows) {
++                    launch_fattn_tile_switch_ncols1<DKQ, DV, 1, use_logit_softcap, type_K, type_V, false, true>(ctx, dst);
++                    return;
++                }
++            }
+             launch_fattn_tile_switch_ncols1<DKQ, DV, 1, use_logit_softcap, type_K, type_V, false, false>(ctx, dst);
              return;
          }
-     }
 diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
-index 2460f38..f978241 100644
+index 55f66c4..28a6453 100644
 --- a/ggml/src/ggml-cuda/fattn.cu
 +++ b/ggml/src/ggml-cuda/fattn.cu
 @@ -496,7 +496,7 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_ncols1(ggml_backend_cuda_con
@@ -659,7 +673,7 @@ index 2460f38..f978241 100644
          if (turing_mma_available(cc) && Q->ne[1] <= 8/ncols2) {
              ggml_cuda_flash_attn_ext_mma_f16_case<DKQ, DV, 8/ncols2, ncols2, type_K, type_V>(ctx, dst);
              return;
-@@ -748,10 +748,35 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_head_size(ggml_backend_cuda_
+@@ -774,10 +774,35 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_head_size(ggml_backend_cuda_
      }
  }
  
@@ -695,7 +709,7 @@ index 2460f38..f978241 100644
      if constexpr (GGML_CUDA_FA_F16_F16) {
          if (K->type == GGML_TYPE_F16 && V->type == GGML_TYPE_F16) {
              ggml_cuda_flash_attn_ext_mma_f16_switch_head_size<GGML_TYPE_F16, GGML_TYPE_F16>(ctx, dst);
-@@ -1041,8 +1066,25 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
+@@ -1067,8 +1092,25 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
          return kv_rows || gqa_ratio % 4 != 0 ? BEST_FATTN_KERNEL_NONE : BEST_FATTN_KERNEL_TILE;
      }
  
@@ -722,7 +736,7 @@ index 2460f38..f978241 100644
          if (!(GGML_CUDA_CC_IS_NVIDIA(cc) && turing_mma_available(cc) && mask)) {
              return BEST_FATTN_KERNEL_NONE;
          }
-@@ -1202,10 +1244,11 @@ size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * d
+@@ -1228,10 +1270,11 @@ size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * d
              need_f16_K = !ggml_cuda_flash_attn_ext_tile_can_use_quant(ggml_cuda_info().devices[device].cc, dst);
              need_f16_V = need_f16_K;
              break;

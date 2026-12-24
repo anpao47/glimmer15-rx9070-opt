@@ -1,7 +1,7 @@
-From ad16259f22b2c59cc2d3c4cca5851ce73047e1da Mon Sep 17 00:00:00 2001
+From c990a37caf7becce42a793c264e049ab40eae2cb Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 14:36:25 -0500
-Subject: [PATCH 17/36] ggml-hip: fuse dense ffn_up+ffn_gate+SwiGLU in RDNA4
+Subject: [PATCH 17/37] ggml-hip: fuse dense ffn_up+ffn_gate+SwiGLU in RDNA4
  mul_mat_q_few_wmma (28 Glimmer pairs)
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH 17/36] ggml-hip: fuse dense ffn_up+ffn_gate+SwiGLU in RDNA4
  3 files changed, 210 insertions(+), 9 deletions(-)
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index dd037b2..c4ba6ca 100644
+index 86e7593..d9ab535 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
 @@ -1115,15 +1115,25 @@ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
@@ -48,7 +48,7 @@ index dd037b2..c4ba6ca 100644
          }
      }
  
-@@ -2539,6 +2549,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2650,6 +2660,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
                  break;
              }
  

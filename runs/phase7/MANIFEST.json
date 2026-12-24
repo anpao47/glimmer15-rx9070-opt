@@ -1,0 +1,159 @@
+{
+  "campaign": "glimmer15-baki-opt",
+  "phase": "phase7-glimmer15-opt7",
+  "tag": "glimmer15-opt7-rc1",
+  "certified_at": "2026-12-23",
+  "host": "BAKI (<BAKI_HOST>) — Ryzen 7 7800X3D, 30 GiB DDR5, AMD Radeon RX 9070 (gfx1201, 16304 MiB, ROCm 10.3.0a20261126)",
+  "llama_cpp": {
+    "previous_upstream_sha": "471dec17aa82b05bf1e5d553cf85e8d2ff6bcab5",
+    "upstream_master_sha": "1d113fe07aaf9ab8cd2348b386df10c6df711374",
+    "phase7_branch": "glimmer15-opt7",
+    "phase7_head_sha": "47fc772",
+    "phase7_head_full_sha": "47fc772fc0ebf385772cd7eac7dcf50b011d764b",
+    "phase7_tree_sha": "5a89ab4c584f04fa8522254b9a8f890aa3183557",
+    "patch_count": 37,
+    "patches_range": "patches/0001..0037.patch",
+    "git_am_replay_exact_match": true
+  },
+  "release": {
+    "dir": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase7_opt7_rc1",
+    "checksum_manifest": "candidate_bin_SHA256SUMS (10/10 OK, bin/-prefixed)",
+    "llama_server_sha256": "4b13f42d18a7f4acc634bfb37047bce50981e1f8bbddf2dfdc53ce06906fdcea",
+    "libggml_hip_sha256": "5e1c4d4998972a607df6c7fa676b4531a8f7596cea591957617cd8368c294208"
+  },
+  "live_serving_untouched": "releases/phase6_opt6_rc1 (10/10 OK, Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf)",
+  "primary_model": {
+    "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf",
+    "sha256": "66852abe94b915c4e8b9878c2c8cb84973e8121006244e237bdf9785c60eb5a4",
+    "delta_vs_stock_iq3_s_mib": 136.37,
+    "repro_script": "scripts/build_hyb7a_gguf.py"
+  },
+  "stock_iq3_s_model": {
+    "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+    "sha256": "646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5"
+  },
+  "fallback_model": {
+    "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+    "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762"
+  },
+  "draft_model": {
+    "file": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+    "sha256": "06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9"
+  },
+  "certified_flags_hyb7a": "-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0 -fa on -b 2048 -ub 512 --load-mode mmap+mlock --reasoning-budget 3072 --spec-type draft-dflash --spec-draft-n-max 15 --spec-draft-batch-slots 1 --spec-draft-batch-n 7 --spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 --spec-dflash-tree-sampling 1 --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 --prefill-itl-decode-prio 1",
+  "tracks": {
+    "7A_quality_push": {
+      "status": "GO (Path 7A-1 hyb7a.gguf promoted + Path 7A-2 repo-only baki-glimmer-budget policy)",
+      "probe_7a0": "hard_code_expr_eval failed low_t0 and passed 4/4 medium/high; hard_code_interval_subtract failed tuple-vs-list on 4/5 configs (passed med_t06_s123)",
+      "path_7a1_hyb7a": "10 targeted BF16 slices (1,326 MiB HTTP Range from meta-models/Muse-Glimmer-1.5-30B) re-quantized via libggml-base.so.1.3.0 ggml_quantize_chunk (+136.37 MiB, zero fusions broken, interleaved RoPE verified on attn_q); quality60 59/60 @ 181.81 (P6) / 180.07 (P7); dflash_sweep 146.68 (+5.96% vs P6 138.43)",
+      "path_7a2_budget_policy": "Repo-only coding_turn_min_effort (default off) + _looks_like_coding_prompt (20/20 recall, 0/40 false positives); live ~/.hermes/plugins/ untouched; 10/10 unit tests OK; quality60_policy on stock IQ3_S = 59/60 @ 167.33 tok/s",
+      "artifact": "runs/phase7/track7a/track7a_summary.json"
+    },
+    "7B_prefill_polish": {
+      "status": "GO (Option 7B-2 packed chunk_kv=2048 <= 10.25 MiB, compact_cfg=true)",
+      "option_7b1_swz_true": "NO-GO (reverted): 4751/4751 FLASH_ATTN_EXT OK, regressed 96K/112K pp to 864.39/824.88 (-3.7%/-4.2% vs P6)",
+      "option_7b2_winner": "Single packed pool buffer (K_f16 1M + V_f16 1M + O_part <=8M + meta <=0.25M <= 10.25 MiB), dim3(32,8,1), 17/17 ELF 0 spills; stock IQ3_S 96K/112K pp 975.09/945.02 (+8.6%/+9.7% vs P6, +5.9%/+5.8% vs P5), 1,457.46 MiB free min (+117.10 MiB vs P5)",
+      "patch": "patches/0037-ggml-hip-bounded-chunked-FP16-staging-for-Q8_0-Q8_0-.patch",
+      "artifact": "runs/phase7/track7b/track7b_summary.json"
+    },
+    "7C_upstream_rebase": {
+      "status": "GO (37 patches cleanly rebased onto upstream 1d113fe)",
+      "conflicts_resolved": [
+        "0018 (fusion.cu): kept RDNA4 sibling MMVQ pair fusion ahead of upstream ggml_cuda_try_fuse_mul_mat_vec_q_group",
+        "0032 (server-context.cpp): kept both upstream server_media* media and id_slot_extra (incl. nullptr in add_shared)",
+        "0036 (fattn-tile.cuh): merged upstream constexpr DKQ guards with explicit use_kv_rows dispatch"
+      ],
+      "upstream_bonus_vram": "1d113fe (device DFlash target feature gather) freed +34.61 MiB on IQ3_S 3x64K and +34.89 MiB on IQ3_XXS 2x64K",
+      "retired_build_dirs": ["build-hip-opt5", "build-hip-opt6"],
+      "preserved_dirs": ["releases/phase1..6", "build-hip", "build-vk"],
+      "artifact": "runs/phase7/track7c/track7c_summary.json"
+    },
+    "7D_3x80k_context": {
+      "status": "DEFERRED (retained 3x64K unified)",
+      "reason": "Post-7A hyb7a triple_48k vram_free_min 1,317.54 MiB (P6) / 1,356.70 MiB (P7) < 1,400 MiB gate; +49,152 tok * 13 layers * 544 B = +331.5 MiB KV delta would project even stock IQ3_S (1,153.5 MiB post-7C) and hyb7a (1,025.2 MiB) below the 1,200 MiB safety floor",
+      "artifact": "runs/phase7/track7d/track7d_summary.json"
+    }
+  },
+  "gates": {
+    "gate1_elf_audit": {
+      "pass": true,
+      "embedded_elfs": 168,
+      "raw_kernels": 352857,
+      "audited_total": 369,
+      "live_audited": 354,
+      "stubs_excluded": 15,
+      "real_spills": 0,
+      "max_private": 0,
+      "buckets": {
+        "wmma_single": 32,
+        "wmma_swiglu": 43,
+        "wmma_qkv": 24,
+        "wmma_pair": 2,
+        "mmvq_mixed_swiglu": 163,
+        "mmvq_pair": 4,
+        "fattn_tile_q8_0_q8_0_gqa_kv_rows": 69,
+        "fattn_mma_q8_0_q8_0": 12,
+        "staged_7b2_helpers": 3,
+        "staged_7b2_chunk": 2
+      },
+      "artifact": "runs/phase7/cert/gate1_elf_audit.json"
+    },
+    "gate2_correctness": {
+      "pass": true,
+      "test_backend_ops_rocm0": "11112/11112 (2/2 backends OK, +523 net vs Phase 6 10589/10589)",
+      "ops": ["MUL_MAT", "MUL_MAT_ID", "TOP_K", "SET_ROWS", "RMS_NORM", "SWIGLU", "FLASH_ATTN_EXT"],
+      "test_chat": "All tests passed!",
+      "test_baki_glimmer_budget_py": "10/10 OK",
+      "artifact": "runs/phase7/cert/gate2_correctness.json"
+    },
+    "gate3_abba_stress_quality": {
+      "pass": true,
+      "iq3_s_abba_3x64k_p6_vs_p7": "139.06 -> 138.84 tok/s (-0.15%, 5/5 self-det, vram_free_min 1450.41 -> 1485.02 [+34.61 MiB])",
+      "iq3_xxs_abba_2x64k_p6_vs_p7": "143.78 -> 143.79 tok/s (+0.01%, 5/5 self-det, vram_free_min 2821.25 -> 2856.14 [+34.89 MiB])",
+      "hyb7a_sweep_3x64k_p7": "146.22 tok/s (5/5 self-det, vram_free_min 1350.62 MiB)",
+      "dual16k_hyb7a_3x64k": "142.20 sum_tg (hitA/B/s2 True), s1_itl_max 144.60 ms (p95 114.41), s2_pp 600.65, 1351.75 MiB free min, 37.02 MiB GTT, 85.0C",
+      "dual16k_iq3_xxs_2x64k": "142.75 sum_tg (hitA/B/s2 True), s1_itl_max 155.94 ms (p95 107.51), s2_pp 753.38 (+18.6% vs P6), 2856.84 MiB free min (+36.85 vs P6), 37.09 MiB GTT, 84.0C",
+      "triple48k_hyb7a": "pass=True (3/3, 1575.75 MiB loaded free, 1356.70 MiB free min, pp=471.66/870.90/999.63, 37.09 MiB GTT, 85.0C)",
+      "burst_needle_hyb7a": "pass=True (6/6, 96K 975.25 pp / 131.74 tg, 112K 946.20 pp / 164.49 tg, 1361.84 MiB free min, 37.09 MiB GTT, 85.0C)",
+      "burst_needle_iq3_s": "pass=True (6/6, 96K 975.16 pp / 135.23 tg, 112K 946.22 pp / 153.09 tg, 1495.93 MiB free min [+155.57 vs P5, +38.51 vs P6], 37.11 MiB GTT, 85.0C)",
+      "quality60_hyb7a": "59/60 (98.3%) @ 180.07 tok/s (coding 19/20, reasoning 20/20, tool_call 20/20, 1372.11 MiB free min, 37.12 MiB GTT, 83.0C; failed only hard_code_interval_subtract)",
+      "artifact": "runs/phase7/cert/gate3_summary.json"
+    },
+    "gate4_soak_60m": {
+      "pass": true,
+      "model": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf",
+      "elapsed_s": 3616.19,
+      "cycles": 167,
+      "samples": 3619,
+      "errors": 0,
+      "abort_reason": null,
+      "passkeys": "389/389",
+      "c01_cold_parity": "True/True",
+      "parity_mismatches_warm_kv": 332,
+      "dflash2_tree_totals": "30760 forks, 6875 b1_wins (22.4%) across 600 tasks",
+      "code_edit_tg_drift": "87.99 -> 86.98 tok/s (-1.15%)",
+      "json_tg_drift": "268.40 -> 267.68 tok/s (-0.27%)",
+      "reason_tg_drift": "142.51 -> 141.72 tok/s (-0.55%)",
+      "dual_sum_tg_drift": "204.77 -> 205.12 tok/s (+0.17%, +12.8% vs P6 182.79 -> 181.92)",
+      "dual_itl_max_ms": "median 96.99 / p95 97.47 / max 172.32 (-6.78 ms max vs P6 179.10)",
+      "vram_free_first_mib": 1327.29,
+      "vram_free_last_mib": 1319.36,
+      "vram_free_min_mib": 1319.36,
+      "vram_free_drift_mib": -7.93,
+      "gtt_max_mib": 37.02,
+      "swap_delta_mib": 0.45,
+      "junction_max_c": 82.0,
+      "power_mean_w": 208.74,
+      "power_max_w": 226.0,
+      "artifact": "runs/phase7/cert/gate4_soak_60m.json"
+    },
+    "gate5_patches_and_live_integrity": {
+      "pass": true,
+      "patch_export": "patches/0001..0037.patch (37 patches off 1d113fe07aaf9ab8cd2348b386df10c6df711374)",
+      "git_am_exact_tree_match": "5a89ab4c584f04fa8522254b9a8f890aa3183557",
+      "phase6_release_sha256": "10/10 OK",
+      "live_assets_untouched": true,
+      "post_soak_baki_idle": "57.14 MiB / suspended, no llama-server running"
+    }
+  }
+}

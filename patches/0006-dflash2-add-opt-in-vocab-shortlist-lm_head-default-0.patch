@@ -1,7 +1,7 @@
-From fc2de4c689a5ced2d392d0822316f39dbea27e57 Mon Sep 17 00:00:00 2001
+From 85fc9f69c71668ca3ed87e9042a20cb749293063 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 12:02:41 -0500
-Subject: [PATCH 06/36] dflash2: add opt-in vocab-shortlist lm_head (default=0;
+Subject: [PATCH 06/37] dflash2: add opt-in vocab-shortlist lm_head (default=0;
  Glimmer vocab non-freq-sorted)
 
 ---
@@ -11,10 +11,10 @@ Subject: [PATCH 06/36] dflash2: add opt-in vocab-shortlist lm_head (default=0;
  3 files changed, 61 insertions(+), 10 deletions(-)
 
 diff --git a/src/models/dflash.cpp b/src/models/dflash.cpp
-index a264f12..d49c712 100644
+index 634b2e9..f06b23d 100644
 --- a/src/models/dflash.cpp
 +++ b/src/models/dflash.cpp
-@@ -655,11 +655,48 @@ ggml_tensor * llama_model_dflash::graph_base::build_layers(ggml_tensor * inp_tok
+@@ -667,11 +667,48 @@ ggml_tensor * llama_model_dflash::graph_base::build_layers(ggml_tensor * inp_tok
  
  ggml_tensor * llama_model_dflash::graph_base::build_logits(ggml_tensor * cur) {
      auto * output = get_lm_head(*this, model);
@@ -114,7 +114,7 @@ index 66cb1c1..382b0d6 100644
 +    }
  }
 diff --git a/src/models/models.h b/src/models/models.h
-index c65c221..9713b17 100644
+index 60b573e..5541bf1 100644
 --- a/src/models/models.h
 +++ b/src/models/models.h
 @@ -1715,6 +1715,9 @@ struct llama_model_dflash : public llama_model_base {

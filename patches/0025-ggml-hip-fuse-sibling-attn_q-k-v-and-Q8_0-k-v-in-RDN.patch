@@ -1,7 +1,7 @@
-From 9365b7a393060688fc0b401e1e4988da6f050642 Mon Sep 17 00:00:00 2001
+From c2e21ccd705feb93a90310fdc7fadca712d007cf Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 19:15:25 -0500
-Subject: [PATCH 25/36] ggml-hip: fuse sibling attn_q+k+v and Q8_0 k+v in RDNA4
+Subject: [PATCH 25/37] ggml-hip: fuse sibling attn_q+k+v and Q8_0 k+v in RDNA4
  mul_mat_q_few_wmma
 
 ---
@@ -11,10 +11,10 @@ Subject: [PATCH 25/36] ggml-hip: fuse sibling attn_q+k+v and Q8_0 k+v in RDNA4
  3 files changed, 299 insertions(+)
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 8d6de40..08f20f6 100644
+index 9bae1d4..fd84313 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2660,6 +2660,37 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2771,6 +2771,37 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
          return fused_node_count - 1;
      }
  

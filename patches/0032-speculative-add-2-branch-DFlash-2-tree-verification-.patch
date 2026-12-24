@@ -1,7 +1,7 @@
-From 333fa567327e478380086477eba41b3d96ceb477 Mon Sep 17 00:00:00 2001
+From 37e8bf7a912f07c5694486580b5bc3c68337e60b Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Wed, 23 Dec 2026 10:43:14 -0500
-Subject: [PATCH 32/36] speculative: add 2-branch DFlash-2 tree verification
+Subject: [PATCH 32/37] speculative: add 2-branch DFlash-2 tree verification
  under --kv-unified
 
 ---
@@ -10,14 +10,14 @@ Subject: [PATCH 32/36] speculative: add 2-branch DFlash-2 tree verification
  common/speculative.cpp          | 149 +++++++++++++++++++-
  common/speculative.h            |  14 ++
  src/llama-batch.cpp             |   2 +-
- tools/server/server-context.cpp | 232 ++++++++++++++++++++++++++++----
- 6 files changed, 404 insertions(+), 27 deletions(-)
+ tools/server/server-context.cpp | 234 ++++++++++++++++++++++++++++----
+ 6 files changed, 405 insertions(+), 28 deletions(-)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 201d7cc..1610d00 100644
+index b39db72..bffaa8a 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
-@@ -4448,6 +4448,37 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+@@ -4461,6 +4461,37 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              params.speculative.draft.batch_n = value;
          }
      ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_LOOKUP, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_DRAFT_BATCH_N"));
@@ -56,7 +56,7 @@ index 201d7cc..1610d00 100644
          {"--spec-draft-n-min"}, "N",
          string_format("minimum number of draft tokens to use for speculative decoding (default: %d)", params.speculative.draft.n_min),
 diff --git a/common/common.h b/common/common.h
-index 5860c22..37c55d2 100644
+index 3109785..327a044 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -355,6 +355,9 @@ struct common_params_speculative_draft {
@@ -70,7 +70,7 @@ index 5860c22..37c55d2 100644
      float p_split = 0.1f; // speculative decoding split probability
      float p_min   = 0.0f; // minimum speculative decoding probability (greedy)
 diff --git a/common/speculative.cpp b/common/speculative.cpp
-index e6fdcc3..8c2da5e 100644
+index 31c2d11..227e005 100644
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
 @@ -208,6 +208,8 @@ struct common_speculative_impl {
@@ -82,7 +82,7 @@ index e6fdcc3..8c2da5e 100644
  
      virtual void draft(common_speculative_draft_params_vec & dparams) = 0;
  
-@@ -1206,7 +1208,67 @@ public:
+@@ -1210,7 +1212,67 @@ public:
          }
      }
  
@@ -150,7 +150,7 @@ index e6fdcc3..8c2da5e 100644
          if (batch_in.size() <= 0) {
              return true;
          }
-@@ -1231,6 +1293,9 @@ public:
+@@ -1235,6 +1297,9 @@ public:
              if (seq_id < 0 || seq_id >= (llama_seq_id) n_seq) {
                  continue;
              }
@@ -160,7 +160,7 @@ index e6fdcc3..8c2da5e 100644
              i_batch_end[seq_id] = k;
              if (i_batch_beg[seq_id] < 0) {
                  i_batch_beg[seq_id] = k;
-@@ -1809,9 +1874,10 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -1813,9 +1878,10 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
          dflash2_rng.resize(n_seq);
          dflash2_seed.assign(n_seq, -1);
          lookup_indices.resize(n_seq);
@@ -173,7 +173,7 @@ index e6fdcc3..8c2da5e 100644
  
          // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
          init({
-@@ -1856,6 +1922,9 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -1860,6 +1926,9 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
              if (!dp.drafting) {
                  continue;
              }
@@ -183,7 +183,7 @@ index e6fdcc3..8c2da5e 100644
  
              int32_t n_draft = params.n_max;
              if (params.batch_slots > 0 && params.batch_n > 0 && active_slots > params.batch_slots) {
-@@ -1933,6 +2002,14 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -1937,6 +2006,14 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
  
              std::vector<float>   probs;
              std::vector<int32_t> sorted_idx;
@@ -198,7 +198,7 @@ index e6fdcc3..8c2da5e 100644
  
              int32_t predecessor = 0;
              for (int32_t i = 1; i < n_block_tokens; ++i) {
-@@ -1942,6 +2019,22 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -1946,6 +2023,22 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
  
                  predecessor = (int32_t) std::distance(scores,
                          std::max_element(scores, scores + top_k));
@@ -221,7 +221,7 @@ index e6fdcc3..8c2da5e 100644
                  if (params.p_min > 0.0f || sample) {
                      // softmax(scores / temp) at the argmax, i.e. 1 / sum(exp((s_k - s_max) / temp))
                      probs.resize(top_k);
-@@ -1984,6 +2077,38 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -1988,6 +2081,38 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
                  result.push_back((llama_token) row[predecessor]);
              }
  
@@ -260,7 +260,7 @@ index e6fdcc3..8c2da5e 100644
              if (result.size() < (size_t) params.n_min) {
                  result.clear();
                  if (sample) {
-@@ -3756,6 +3881,24 @@ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, co
+@@ -3765,6 +3890,24 @@ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, co
  }
  
  bool common_speculative_process(common_speculative * spec, const common_batch & batch) {
@@ -285,7 +285,7 @@ index e6fdcc3..8c2da5e 100644
      bool result = true;
  
      if (spec == nullptr) {
-@@ -3763,7 +3906,7 @@ bool common_speculative_process(common_speculative * spec, const common_batch &
+@@ -3772,7 +3915,7 @@ bool common_speculative_process(common_speculative * spec, const common_batch &
      }
  
      for (auto & impl : spec->impls) {
@@ -347,18 +347,21 @@ index f1ac0da..f2a00dc 100644
          n_vocab(llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)))),
          n_pos_per_embd(llama_get_model(ctx)->hparams.n_pos_per_embd()) {
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 436a2b4..20b0975 100644
+index e6a6c73..0d7521c 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -164,6 +164,7 @@ struct server_batch {
+@@ -200,8 +200,9 @@ struct server_batch {
+         int32_t span = 0;
          int32_t span_type = 0;
          int32_t attn_scope = 0;
-         int32_t i_embd = -1; // row in embd, -1 if this is a token
+-        int32_t i_embd = -1;
++        int32_t i_embd = -1; // row in embd, -1 if this is a token
+         const server_media * media = nullptr;
 +        int32_t id_slot_extra = -1; // optional second seq_id for 2-branch tree shared prefix
      };
      std::vector<token> tokens;
      int32_t n_tokens_alloc = 0;
-@@ -193,6 +194,14 @@ struct server_batch {
+@@ -232,6 +233,14 @@ struct server_batch {
          return true;
      }
  
@@ -366,14 +369,14 @@ index 436a2b4..20b0975 100644
 +        if ((int32_t)tokens.size() >= n_tokens_alloc) {
 +            return false;
 +        }
-+        tokens.push_back({ id_slot, token, { pos, 0, 0, 0 }, output, is_prompt, 0, 0, 0, -1, id_slot_extra });
++        tokens.push_back({ id_slot, token, { pos, 0, 0, 0 }, output, is_prompt, 0, 0, 0, -1, nullptr, id_slot_extra });
 +        return true;
 +    }
 +
      // embd_in has n_embd values, pos has GGML_MROPE_SECTIONS values
      bool add_embd(int32_t id_slot, const float * embd_in, const llama_pos * pos, bool output, bool is_prompt) {
          if ((int32_t)tokens.size() >= n_tokens_alloc) {
-@@ -269,6 +278,9 @@ struct server_batch {
+@@ -326,6 +335,9 @@ struct server_batch {
                  view.add_embd({ embd.data() + (size_t) t.i_embd * n_embd, 1, (size_t) n_embd }, t.pos.data(), t.id_slot, t.output);
              } else {
                  view.add(t.token, t.pos[0], t.id_slot, t.output);
@@ -383,7 +386,7 @@ index 436a2b4..20b0975 100644
              }
              view.tokens.back().span       = t.span;
              view.tokens.back().span_type  = t.span_type;
-@@ -319,6 +331,13 @@ struct server_slot {
+@@ -376,6 +388,13 @@ struct server_slot {
      std::vector<std::vector<llama_token_data>> spec_draft_q;
      llama_tokens spec_prompt;
      std::vector<int32_t> spec_i_batch;
@@ -397,7 +400,7 @@ index 436a2b4..20b0975 100644
      common_prompt_checkpoint spec_ckpt;
      bool spec_is_replay = false;
      std::mt19937 spec_synth_rng;
-@@ -488,8 +507,17 @@ struct server_slot {
+@@ -545,8 +564,17 @@ struct server_slot {
          if (can_speculate()) {
              spec_draft.clear();
              spec_i_batch.clear();
@@ -415,7 +418,7 @@ index 436a2b4..20b0975 100644
          generated_tokens.clear();
          generated_token_probs.clear();
          json_schema = json();
-@@ -700,17 +728,42 @@ struct server_slot {
+@@ -757,17 +785,42 @@ struct server_slot {
                      sampled, prompt.tokens.size(), spec_draft.size(), prompt.tokens.pos_next());
  
              GGML_ASSERT(spec_i_batch.empty());
@@ -467,7 +470,7 @@ index 436a2b4..20b0975 100644
              }
          }
  
-@@ -871,6 +924,10 @@ struct server_slot {
+@@ -928,6 +981,10 @@ struct server_slot {
                      draft_ratio, n_draft_accepted, n_draft_total, mean_acc_len);
              SLT_TRC(*this,
                      "     acc per pos = (%s)\n", acceptance_rates_per_pos.c_str());
@@ -478,7 +481,7 @@ index 436a2b4..20b0975 100644
          }
  
          common_speculative_print_stats(spec);
-@@ -1703,6 +1760,7 @@ private:
+@@ -1701,6 +1758,7 @@ private:
              server_slot & slot = slots[i];
  
              slot.id      = i;
@@ -486,7 +489,7 @@ index 436a2b4..20b0975 100644
              slot.ctx_tgt = ctx_tgt;
              slot.ctx_dft = ctx_dft;
              slot.mem.init(ctx_tgt, ctx_dft);
-@@ -4225,16 +4283,23 @@ private:
+@@ -4221,16 +4279,23 @@ private:
  
                          const bool spec_reject = slot.use_spec_rejection();
  
@@ -519,7 +522,7 @@ index 436a2b4..20b0975 100644
                          };
  
                          drafting.push_back(&slot);
-@@ -5072,6 +5137,9 @@ private:
+@@ -5066,6 +5131,9 @@ private:
              for (auto & i : slot.spec_i_batch) {
                  i -= n_removed_before(i);
              }
@@ -529,7 +532,7 @@ index 436a2b4..20b0975 100644
          }
  
          const int32_t n_removed = n_removed_before(batch.size());
-@@ -5084,6 +5152,12 @@ private:
+@@ -5078,6 +5146,12 @@ private:
              victim->spec_draft.clear();
              victim->spec_draft_q.clear();
              victim->spec_i_batch.clear();
@@ -542,7 +545,7 @@ index 436a2b4..20b0975 100644
              victim->spec_ckpt.clear();
              victim->spec_is_replay = false;
          }
-@@ -5233,9 +5307,15 @@ private:
+@@ -5227,9 +5301,15 @@ private:
          //       for now, always re-evaluate for simplicity
          //       ref: https://github.com/ggml-org/llama.cpp/pull/22728#issuecomment-4400925384
          if (spec) {
@@ -559,7 +562,7 @@ index 436a2b4..20b0975 100644
              });
  
              if (!ok) {
-@@ -5288,6 +5368,11 @@ private:
+@@ -5282,6 +5362,11 @@ private:
                      throw std::runtime_error(string_format("speculative batch index %d is not inside the current sub-batch [%d, %d)", i, off, off + n_batch_tokens));
                  }
              }
@@ -571,7 +574,7 @@ index 436a2b4..20b0975 100644
          });
  
          auto accept_special_token = [&](server_slot & slot, llama_token token) {
-@@ -5408,6 +5493,16 @@ private:
+@@ -5402,6 +5487,16 @@ private:
  
              // batch indices of the draft tokens, used to get the token probabilities below
              auto spec_i_batch = std::move(slot.spec_i_batch);
@@ -588,7 +591,7 @@ index 436a2b4..20b0975 100644
  
              // verify and try to accept the draft
              {
-@@ -5421,7 +5516,98 @@ private:
+@@ -5415,7 +5510,98 @@ private:
                  const bool use_rejection = slot.use_spec_rejection() && !slot.spec_draft_q.empty();
  
                  std::vector<llama_token> accepted;
@@ -688,7 +691,7 @@ index 436a2b4..20b0975 100644
                      // synthetic acceptance replaces verification entirely, so it comes first
                      accepted = server_sample_and_accept_synth(
                              slot.smpl.get(), slot.ctx_tgt, spec_i_batch, slot.spec_draft,
-@@ -5436,7 +5622,7 @@ private:
+@@ -5430,7 +5616,7 @@ private:
  
                  GGML_ASSERT(accepted.size() >= 1);
  
@@ -697,7 +700,7 @@ index 436a2b4..20b0975 100644
  
                  // the recurrent snapshots are only guaranteed for batches of up to n_rs_seq + 1 tokens, so a longer draft uses its checkpoint
                  const bool use_ckpt_tgt =
-@@ -5521,8 +5707,8 @@ private:
+@@ -5515,8 +5701,8 @@ private:
                  result.prob         = 1.0f; // set later
  
                  // post_sampling_probs is not supported with speculative decoding

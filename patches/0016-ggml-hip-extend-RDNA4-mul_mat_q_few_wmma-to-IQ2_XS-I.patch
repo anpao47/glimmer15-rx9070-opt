@@ -1,7 +1,7 @@
-From 9e2c664fdf4ccc0f8ddf6a1cac36c09562959598 Mon Sep 17 00:00:00 2001
+From edeb1cc620c2548c66c6c4d50cd512046d087146 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 14:34:42 -0500
-Subject: [PATCH 16/36] ggml-hip: extend RDNA4 mul_mat_q_few_wmma to
+Subject: [PATCH 16/37] ggml-hip: extend RDNA4 mul_mat_q_few_wmma to
  IQ2_XS/IQ2_XXS/IQ1_M/IQ1_S/Q2_0/Q8_0 and add src1_q8_1 cache
 
 ---
@@ -59,7 +59,7 @@ index cb2fc03..cf7a2e0 100644
  
  #ifdef USE_CUDA_GRAPH
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index f742950..d73b414 100644
+index 4dcac70..1242efb 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
 @@ -1053,6 +1053,34 @@ void * ggml_backend_cuda_context::mmq_q8_1_cache_reserve(int slot, size_t nbytes

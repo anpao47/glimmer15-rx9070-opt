@@ -1,0 +1,22 @@
+{
+  "binary": "/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt/releases/phase7_opt7_rc1/bin/libggml-hip.so.1.3.0",
+  "embedded_elfs": 168,
+  "raw_kernels": 352857,
+  "audited_total": 369,
+  "live_audited": 354,
+  "stubs_excluded": 15,
+  "real_spills": 0,
+  "spill_details": [],
+  "buckets": {
+    "wmma_single": 32,
+    "wmma_swiglu": 43,
+    "wmma_qkv": 24,
+    "wmma_pair": 2,
+    "mmvq_mixed_swiglu": 163,
+    "mmvq_pair": 4,
+    "fattn_tile_q8_0_q8_0_gqa_kv_rows": 69,
+    "fattn_mma_q8_0_q8_0": 12,
+    "staged_7b2_helpers": 3,
+    "staged_7b2_chunk": 2
+  }
+}

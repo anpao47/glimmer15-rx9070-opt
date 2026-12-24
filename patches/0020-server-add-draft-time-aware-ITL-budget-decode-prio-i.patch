@@ -1,7 +1,7 @@
-From 0743da2851d7b70384ed571607c129ef0b64acc2 Mon Sep 17 00:00:00 2001
+From ec0b97668e3b170bf901e8e3ffa0aeee7ee3fda2 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 15:48:35 -0500
-Subject: [PATCH 20/36] server: add draft-time-aware ITL budget, decode-prio
+Subject: [PATCH 20/37] server: add draft-time-aware ITL budget, decode-prio
  interleaving, and draft cap
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH 20/36] server: add draft-time-aware ITL budget, decode-prio
  3 files changed, 65 insertions(+), 8 deletions(-)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 5584819..201d7cc 100644
+index f740e40..b39db72 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -2678,6 +2678,26 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
@@ -42,7 +42,7 @@ index 5584819..201d7cc 100644
          {"-mm", "--mmproj"}, "FILE",
          "path to a multimodal projector file. see tools/mtmd/README.md\n"
 diff --git a/common/common.h b/common/common.h
-index 948d444..5860c22 100644
+index 3c387bf..3109785 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -694,6 +694,8 @@ struct common_params {
@@ -55,10 +55,10 @@ index 948d444..5860c22 100644
      int32_t cache_disk_max_size_mib = -1;       // -1 = no limit
      int32_t cache_disk_min_tokens = 1024;          // shorter prompts are not saved to disk
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index dd0f8b9..436a2b4 100644
+index 4bbcc78..e6a6c73 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1120,6 +1120,8 @@ public:
+@@ -1118,6 +1118,8 @@ public:
      const llama_vocab * vocab = nullptr;
  
      double ewma_prefill_tok_s = 1150.0;
@@ -67,7 +67,7 @@ index dd0f8b9..436a2b4 100644
  
      // prompt of the "asr" chat template, for live ASR
      llama_tokens asr_prompt;
-@@ -4154,6 +4156,17 @@ private:
+@@ -4150,6 +4152,17 @@ private:
          std::vector<server_slot *> generating;
          std::vector<server_slot *> drafting;
  
@@ -85,7 +85,7 @@ index dd0f8b9..436a2b4 100644
          // determine which slots are generating and drafting
          iterate(slots, [&](server_slot & slot) {
              if (slot.state != SLOT_STATE_GENERATING || slot.task->type == SERVER_TASK_TYPE_TTS || slot.task->type == SERVER_TASK_TYPE_REALTIME) {
-@@ -4179,7 +4192,11 @@ private:
+@@ -4175,7 +4188,11 @@ private:
                  const bool use_ckpt_tgt = ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
                  const bool use_ckpt_dft = ctx_dft_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
  
@@ -98,7 +98,7 @@ index dd0f8b9..436a2b4 100644
  
                  if (n_draft_max > 0) {
                      GGML_ASSERT(slot.can_speculate());
-@@ -4228,9 +4245,14 @@ private:
+@@ -4224,9 +4241,14 @@ private:
  
          // generate the actual drafts (if any)
          if (!drafting.empty()) {
@@ -113,7 +113,7 @@ index dd0f8b9..436a2b4 100644
          }
  
          // make checkpoints if needed
-@@ -4294,13 +4316,22 @@ private:
+@@ -4290,13 +4312,22 @@ private:
          auto & alora_disabled_id = batch.alora_disabled_id;
  
          const bool has_decoding_slots = batch.size() > 0;
@@ -142,7 +142,7 @@ index dd0f8b9..436a2b4 100644
          }
  
          // next, batch any pending prompts without exceeding n_batch_prompt_limit
-@@ -4936,6 +4967,10 @@ private:
+@@ -4932,6 +4963,10 @@ private:
                      slot_batched = &slot;
                  }
              });
@@ -153,7 +153,7 @@ index dd0f8b9..436a2b4 100644
          }
      }
  
-@@ -5185,7 +5220,7 @@ private:
+@@ -5179,7 +5214,7 @@ private:
          } else {
              // success, apply batch metrics
              metrics_post_decode(off, batch.view.size(), has_output);

@@ -1,7 +1,7 @@
-From f50a74229a93c5a5d13797e10eee335373f52362 Mon Sep 17 00:00:00 2001
+From a9ef43654a5fdeb3e7463e56a844073180fabf30 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 19:31:12 -0500
-Subject: [PATCH 27/36] ggml-hip: hoist dA scale loads out of j0 loop in RDNA4
+Subject: [PATCH 27/37] ggml-hip: hoist dA scale loads out of j0 loop in RDNA4
  MMQ vec_dot
 
 ---

@@ -1,7 +1,7 @@
-From 0162c991b6711823612a019c53daa7784280ec18 Mon Sep 17 00:00:00 2001
+From 70a1e186b72f1f92df2ade7554d2fc32c4af9e02 Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Wed, 23 Dec 2026 12:55:25 -0500
-Subject: [PATCH 34/36] speculative: enable 2-branch DFlash-2 tree verify for
+Subject: [PATCH 34/37] speculative: enable 2-branch DFlash-2 tree verify for
  temp > 0 (match & residual rejection)
 
 ---
@@ -15,10 +15,10 @@ Subject: [PATCH 34/36] speculative: enable 2-branch DFlash-2 tree verify for
  7 files changed, 307 insertions(+), 6 deletions(-)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 17ed181..72648a5 100644
+index 7039130..0b289de 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
-@@ -4501,6 +4501,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+@@ -4514,6 +4514,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              params.speculative.draft.dflash_tree_ewma_cap = v;
          }
      ).set_spec().set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_SPEC_DFLASH_TREE_EWMA_CAP"));
@@ -36,7 +36,7 @@ index 17ed181..72648a5 100644
          {"--spec-draft-n-min"}, "N",
          string_format("minimum number of draft tokens to use for speculative decoding (default: %d)", params.speculative.draft.n_min),
 diff --git a/common/common.h b/common/common.h
-index 53d1684..649ddda 100644
+index aafd4b5..013179d 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -360,6 +360,7 @@ struct common_params_speculative_draft {
@@ -254,10 +254,10 @@ index f19bd27..7f9c19e 100644
  std::vector<llama_token> common_sampler_sample_and_accept_n(struct common_sampler * gsmpl, struct llama_context * ctx, const llama_tokens & draft, bool grammar_first = false);
  
 diff --git a/common/speculative.cpp b/common/speculative.cpp
-index af748f7..c7e0c9f 100644
+index 6b0b43c..cacfdc3 100644
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
-@@ -1878,11 +1878,12 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -1882,11 +1882,12 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
          lookup_indices.resize(n_seq);
          dflash2_acc_ewma.assign(n_seq, 0.0f);
          dflash2_acc_steps.assign(n_seq, 0);
@@ -272,7 +272,7 @@ index af748f7..c7e0c9f 100644
  
          // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
          init({
-@@ -2025,7 +2026,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -2029,7 +2030,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
              std::vector<int32_t> sorted_idx;
              const int32_t n_draft_cur = n_block_tokens - 1;
              const bool ewma_ok = params.dflash_tree_ewma_cap <= 0.0f || dflash2_acc_steps[seq_id] < 2 || dflash2_acc_ewma[seq_id] < params.dflash_tree_ewma_cap;
@@ -281,7 +281,7 @@ index af748f7..c7e0c9f 100644
              std::vector<float>   tree_p1;
              std::vector<float>   tree_p2;
              std::vector<int32_t> tree_r2;
-@@ -2043,7 +2044,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -2047,7 +2048,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
  
                  predecessor = (int32_t) std::distance(scores,
                          std::max_element(scores, scores + top_k));
@@ -290,7 +290,7 @@ index af748f7..c7e0c9f 100644
                      const llama_token tok1 = (llama_token) row[predecessor];
                      float sum_t = 0.0f;
                      int32_t r2 = -1;
-@@ -2098,6 +2099,21 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -2102,6 +2103,21 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
                      for (int32_t k = 0; k < top_k; ++k) {
                          q.push_back({ (llama_token) row[k], scores[k], probs[k] });
                      }
@@ -312,7 +312,7 @@ index af748f7..c7e0c9f 100644
                  }
                  result.push_back((llama_token) row[predecessor]);
              }
-@@ -2117,9 +2133,16 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -2121,9 +2137,16 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
                      if (L1 >= 1 && L0_cap + L1 <= n_draft_cur && (int32_t) result.size() > m_fork) {
                          if ((int32_t) result.size() > L0_cap) {
                              result.resize(L0_cap);
@@ -329,7 +329,7 @@ index af748f7..c7e0c9f 100644
                          int32_t pred_b1 = tree_r2[m_fork];
                          for (int32_t k = 0; k < L1; ++k) {
                              const int32_t i_pos = m_fork + 1 + k;
-@@ -2127,6 +2150,40 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+@@ -2131,6 +2154,40 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
                              if (k > 0) {
                                  const float * scores = row + selector_top_k + (size_t) pred_b1 * selector_top_k;
                                  pred_b1 = (int32_t) std::distance(scores, std::max_element(scores, scores + selector_top_k));
@@ -387,10 +387,10 @@ index bbb6028..49f0ac0 100644
  };
  
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 20b0975..d3a963b 100644
+index 0d7521c..9b6b9bc 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -4285,7 +4285,9 @@ private:
+@@ -4281,7 +4281,9 @@ private:
  
                          const bool use_tree = params_base.kv_unified &&
                              params_base.speculative.draft.dflash_tree_p1 > 0.0f &&
@@ -401,7 +401,7 @@ index 20b0975..d3a963b 100644
                              slot.spec_tree_scratch_cfg >= 0 &&
                              ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_PART;
                          slot.spec_tree.clear();
-@@ -5499,6 +5501,7 @@ private:
+@@ -5493,6 +5495,7 @@ private:
              const llama_pos tree_pos0 = slot.spec_tree_pos0;
              const llama_seq_id scratch_seq = slot.spec_tree_scratch_seq;
              auto b1_tokens = std::move(slot.spec_tree.tokens);
@@ -409,7 +409,7 @@ index 20b0975..d3a963b 100644
              slot.spec_tree.clear();
              slot.spec_tree_scratch_seq = -1;
              slot.spec_tree_pos0 = -1;
-@@ -5518,7 +5521,51 @@ private:
+@@ -5512,7 +5515,51 @@ private:
                  std::vector<llama_token> accepted;
                  bool b1_won = false;
                  size_t n_b1_acc = 0;

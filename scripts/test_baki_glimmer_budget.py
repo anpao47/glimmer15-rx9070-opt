@@ -155,6 +155,92 @@ class TestGlimmerBudgetPlugin(unittest.TestCase):
         self.assertEqual(out["request"]["temperature"], 0.6)
         self.assertEqual(out["request"]["extra_body"]["reasoning_budget_tokens"], 3072)
 
+    def test_coding_turn_min_effort_standalone_prompt(self) -> None:
+        s_med = dict(DEFAULT_SETTINGS, coding_turn_min_effort="medium")
+        out = mod.apply_glimmer_budget_policy(
+            {
+                "messages": [{"role": "user", "content": "Write a Python function `eval_expr(s: str) -> int` supporting `+`, `-`, `*`, `/`."}],
+                "reasoning_effort": "low",
+                "temperature": 0.0,
+                "max_tokens": 2048,
+            },
+            model="glimmer-1.5-30b",
+            base_url="http://127.0.0.1:8000/v1",
+            settings=s_med,
+        )
+        assert out is not None
+        req = out["request"]
+        self.assertEqual(req["reasoning_effort"], "medium")
+        self.assertEqual(req["extra_body"]["reasoning_effort"], "medium")
+        self.assertEqual(req["extra_body"]["reasoning_budget_tokens"], 3072)
+        self.assertEqual(req["temperature"], 0.6)
+        self.assertEqual(req["top_p"], 0.95)
+        self.assertEqual(req["max_tokens"], 4608)
+
+    def test_coding_turn_min_effort_skips_non_coding_and_off(self) -> None:
+        s_med = dict(DEFAULT_SETTINGS, coding_turn_min_effort="medium")
+        # Non-coding question stays low / temp=0
+        out = mod.apply_glimmer_budget_policy(
+            {
+                "messages": [{"role": "user", "content": "What is the capital of France?"}],
+                "reasoning_effort": "low",
+                "temperature": 0.0,
+            },
+            model="glimmer-1.5-30b",
+            base_url="http://127.0.0.1:8092/v1",
+            settings=s_med,
+        )
+        assert out is not None
+        self.assertEqual(out["request"]["temperature"], 0.0)
+        self.assertEqual(out["request"]["extra_body"]["reasoning_budget_tokens"], 1536)
+        # Explicitly disabled coding_turn_min_effort keeps coding prompt at low
+        s_off = dict(DEFAULT_SETTINGS, coding_turn_min_effort="off")
+        out2 = mod.apply_glimmer_budget_policy(
+            {
+                "messages": [{"role": "user", "content": "Write a Python function `foo()`."}],
+                "reasoning_effort": "low",
+                "temperature": 0.0,
+            },
+            model="glimmer-1.5-30b",
+            base_url="http://127.0.0.1:8092/v1",
+            settings=s_off,
+        )
+        assert out2 is not None
+        self.assertEqual(out2["request"]["temperature"], 0.0)
+        self.assertEqual(out2["request"]["extra_body"]["reasoning_budget_tokens"], 1536)
+
+    def test_coding_turn_min_effort_respects_tools_and_higher_effort(self) -> None:
+        s_med = dict(DEFAULT_SETTINGS, coding_turn_min_effort="medium")
+        # Coding tools attached promotes even generic prompt
+        out = mod.apply_glimmer_budget_policy(
+            {
+                "messages": [{"role": "user", "content": "Help with this repo"}],
+                "reasoning_effort": "low",
+                "temperature": 0.0,
+                "tools": [{"type": "function", "function": {"name": "edit_file"}}],
+            },
+            model="glimmer-1.5-30b",
+            base_url="http://127.0.0.1:8000/v1",
+            settings=s_med,
+        )
+        assert out is not None
+        self.assertEqual(out["request"]["reasoning_effort"], "medium")
+        self.assertEqual(out["request"]["temperature"], 0.6)
+        # Explicit high effort is never downgraded
+        out_hi = mod.apply_glimmer_budget_policy(
+            {
+                "messages": [{"role": "user", "content": "Write a Python function `bar()`."}],
+                "reasoning_effort": "high",
+                "temperature": 0.6,
+            },
+            model="glimmer-1.5-30b",
+            base_url="http://127.0.0.1:8000/v1",
+            settings=s_med,
+        )
+        assert out_hi is not None
+        self.assertEqual(out_hi["request"]["extra_body"]["reasoning_budget_tokens"], 6144)
+        self.assertNotIn("coding_min_effort", out_hi["reason"])
+
     def test_register_hook(self) -> None:
         registered = {}
 

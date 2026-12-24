@@ -1,0 +1,46 @@
+{
+  "track": "7B",
+  "status": "GO (Option 7B-2 packed chunk_kv=2048 <=10.25 MiB)",
+  "option_7b1_swz_true": {
+    "verdict": "NO-GO (reverted)",
+    "flash_attn_ext": "4751/4751 OK",
+    "burst_96k_pp_tps": 864.39,
+    "burst_112k_pp_tps": 824.88,
+    "vram_free_min_mib": 1455.57,
+    "reason": "XOR swizzle integer ops + scalar half load_ldmatrix_trans_swizzled regressed 96K/112K by -3.7%/-4.2% vs Phase 6 padded stride."
+  },
+  "option_7b2_4k_unpacked": {
+    "chunk_kv": 4096,
+    "burst_96k_pp_tps": 990.03,
+    "burst_112k_pp_tps": 960.58,
+    "vram_free_min_mib": 1433.55,
+    "hits": "6/6"
+  },
+  "option_7b2_2k_packed_winner": {
+    "verdict": "GO",
+    "chunk_kv": 2048,
+    "max_pool_bytes": "10.25 MiB (single packed buffer: K_f16 1M + V_f16 1M + O_part <=8M + meta <=0.25M)",
+    "elf_matched": 17,
+    "elf_spills": 0,
+    "flash_attn_ext": "4751/4751 OK",
+    "burst_96k_pp_tps": 975.09,
+    "burst_112k_pp_tps": 945.02,
+    "burst_96k_tg_tps": 140.28,
+    "burst_112k_tg_tps": 152.87,
+    "burst_hits": "6/6",
+    "burst_vram_free_min_mib": 1457.46,
+    "vram_delta_vs_phase5_mib": 117.1,
+    "triple_48k": {
+      "pass": true,
+      "loaded_free_mib": 1674.23,
+      "vram_free_min_mib": 1450.82,
+      "gtt_max_mib": 37.09,
+      "junction_max_c": 85.0,
+      "pp_tps": [
+        470.17,
+        867.32,
+        995.73
+      ]
+    }
+  }
+}

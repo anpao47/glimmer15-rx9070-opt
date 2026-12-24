@@ -1,7 +1,7 @@
-From 6958764e82e8cee3c3ce50f8f9b924f8ff64068f Mon Sep 17 00:00:00 2001
+From 4a5f672d870c47d1891f72aaa0a47f3bbc5603dc Mon Sep 17 00:00:00 2001
 From: glimmer15-baki-opt <glimmer15-baki-opt@local>
 Date: Tue, 22 Dec 2026 18:40:55 -0500
-Subject: [PATCH 21/36] ggml-hip: add 14 compatible IQ3_S FFN SwiGLU pairs
+Subject: [PATCH 21/37] ggml-hip: add 14 compatible IQ3_S FFN SwiGLU pairs
  (51/52 fused layers)
 
 ---
@@ -23,10 +23,10 @@ index e007d35..32c24e7 100644
  template <ggml_type type_up, ggml_type type_gate>
  __launch_bounds__(MMQ_FEW_NWARPS*WARP_SIZE, 1)
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 323c219..368cc2d 100644
+index 5e81c06..ac9de22 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1811,10 +1811,10 @@ void ggml_cuda_op_mul_mat_vec_q(
+@@ -2027,10 +2027,10 @@ void ggml_cuda_op_mul_mat_vec_q(
  // Track 2B.3: Mixed-type MMVQ + SwiGLU (two sequential K loops, L1D-hot q8_1)
  // and sibling same-type MMVQ pair (Q8_0 attn_k + attn_v in a single launch).
  // -----------------------------------------------------------------------------

@@ -31,9 +31,19 @@ LOW_EFFORTS = frozenset({"minimal", "low"})
 DISABLED_EFFORTS = frozenset({"none", "off", "false"})
 
 VALID_CODING_NUDGE_MODES = frozenset({"auto", "on", "off"})
+VALID_MIN_EFFORTS = frozenset({"off", "none", "low", "medium", "high"})
+_EFFORT_RANK = {"minimal": 0, "low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 4, "ultra": 4}
+_CODING_PROMPT_RE = re.compile(
+    r"\b(?:python|typescript|javascript|rust|golang|c\+\+|java|sql|bash|shell)\b"
+    r"|```(?:python|py|js|ts|rs|go|cpp|c|sh|bash|sql|json)?\b"
+    r"|\b(?:write|implement|fix|debug|refactor)\s+(?:a\s+|an\s+|the\s+|two\s+)?(?:python\s+)?(?:function|class|method|script|program|algorithm|parser|cache|bug)\b"
+    r"|\breturn\s+only\s+(?:python|code)\b"
+    r"|\bdef\s+[a-z_][a-z0-9_]*\s*\(",
+    re.IGNORECASE,
+)
 
 APPROVED_GLIMMER_HOSTS = frozenset({"127.0.0.1", "localhost"})
-APPROVED_GLIMMER_PORTS = frozenset({8092, 8091, 18180, 9119})
+APPROVED_GLIMMER_PORTS = frozenset({8000, 8092, 8091, 18180, 9119})
 APPROVED_GLIMMER_MODELS = frozenset(
     {
         "muse-glimmer-1.5-30b",
@@ -256,6 +266,33 @@ def _normalize_coding_nudge_mode(raw: Any) -> str | None:
     return val if val in VALID_CODING_NUDGE_MODES else None
 
 
+def _normalize_min_effort(raw: Any) -> str:
+    if raw is None:
+        return "off"
+    val = str(raw).strip().lower()
+    if val in ("none", "false", ""):
+        return "off"
+    return val if val in VALID_MIN_EFFORTS else "off"
+
+
+def _looks_like_coding_prompt(messages: Any) -> bool:
+    if not isinstance(messages, list):
+        return False
+    for m in reversed(messages):
+        if not isinstance(m, dict) or m.get("role") != "user":
+            continue
+        content = m.get("content")
+        if isinstance(content, str) and content.strip():
+            return bool(_CODING_PROMPT_RE.search(content))
+        if isinstance(content, list):
+            parts = [str(p.get("text") or "") for p in content if isinstance(p, dict) and p.get("type") == "text"]
+            joined = "\n".join(parts)
+            if joined.strip():
+                return bool(_CODING_PROMPT_RE.search(joined))
+        break
+    return False
+
+
 def _is_glimmer_route(model: str, base_url: str, *, settings: dict[str, Any] | None = None) -> bool:
     m = (model or "").strip().lower()
     if not m:
@@ -331,6 +368,7 @@ def _read_settings(ctx: Any) -> dict[str, Any]:
         "coding_step_urgent_after": int(ctx.get_config("coding_step_urgent_after", 26)),
         "auto_escalate_coding_effort": bool(ctx.get_config("auto_escalate_coding_effort", False)),
         "auto_escalate_after_step": int(ctx.get_config("auto_escalate_after_step", 20)),
+        "coding_turn_min_effort": _normalize_min_effort(ctx.get_config("coding_turn_min_effort", "off")),
     }
 
 
@@ -454,6 +492,18 @@ def apply_glimmer_budget_policy(
             extra["reasoning_effort"] = "high"
             changed = True
             reasons.append(f"auto_escalate={prev_effort}->high@step{cur_steps}")
+
+    min_coding_effort = _normalize_min_effort(settings.get("coding_turn_min_effort", "off"))
+    if min_coding_effort != "off" and min_coding_effort in _EFFORT_RANK and effort in _EFFORT_RANK:
+        if _EFFORT_RANK[effort] < _EFFORT_RANK[min_coding_effort]:
+            is_coding_turn = should_nudge or _looks_like_coding_prompt(updated.get("messages"))
+            if is_coding_turn:
+                prev_effort = effort
+                effort = min_coding_effort
+                updated["reasoning_effort"] = min_coding_effort
+                extra["reasoning_effort"] = min_coding_effort
+                changed = True
+                reasons.append(f"coding_min_effort={prev_effort}->{min_coding_effort}")
 
     if not _has_explicit_budget(updated):
         if effort in XHIGH_EFFORTS:
