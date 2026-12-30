@@ -1,114 +1,181 @@
-# Muse-Glimmer-1.5-30B-GSQ-RCO Optimization on BAKI (RX 9070 16 GiB)
+# Muse-Glimmer-1.5-30B-GSQ-RCO Optimization on AMD Radeon RX 9070 (16 GiB)
 
-Optimization, speculative decoding (`DFlash-2`), and multi-slot serving certification campaign for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_XXS`, `3.00 bpw`, `9.26 GiB` GPU weights + `2.69 GB` CPU BF16 embedding) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB` GPU) on **BAKI** (`AMD Radeon RX 9070`, `gfx1201`, `16,304 MiB` GDDR6).
+Optimization, `DFlash-2` speculative decoding (with 2-branch adaptive tree verification), ROCm HIP RDNA 4 (`gfx1201`) kernel fusion, in-place `Q8_0/Q8_0` WMMA FlashAttention, 5-gate certification, and serving repository for running **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`** (`IQ3_S-hyb7a` primary, stock `IQ3_S` and `IQ3_XXS` options) paired with Unsloth INT4-QAT **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** (`1.755 GiB`) on a single **AMD Radeon RX 9070** (`Navi 48 / RDNA 4 gfx1201`, `16,304 MiB` GDDR6, ROCm HIP) with `llama.cpp`.
 
-- **GitHub:** [`anpao47/glimmer15-baki-opt`](https://github.com/anpao47/glimmer15-baki-opt) (`main`, tags **`glimmer15-opt1-rc1`**, **`glimmer15-opt2-rc1`**, **`glimmer15-opt3-rc1`**, **`glimmer15-opt4-rc1`**, **`glimmer15-opt5-rc1`**, **`glimmer15-opt6-rc1`**, **`glimmer15-opt7-rc1`**)
-- **Live Serving (`llama-swap :8000`):** **`glimmer-1.5-30b`** serves immutable **`releases/phase7_opt7_rc1/`** (**`GSQ-RCO IQ3_S-hyb7a`**, **`3×64K` unified** `-np 3 -c 196608 --kv-unified -ctk q8_0 -ctv q8_0`, packed `<= 10.25 MiB` chunked FP16 prefill staging + in-place `Q8_0/Q8_0` WMMA `kv_rows` + upstream `1d113fe` device DFlash gather, `--spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 --spec-dflash-tree-sampling 1`, `--spec-draft-batch-slots 1 --spec-draft-batch-n 7`, `--load-mode mmap+mlock`, `140/64/decode-prio=1`, `--reasoning-budget 3072`) alongside `inkling-2-mini` (`ttl: 600`). Live smoke (`PID=872582`): **`math 173.8 ('493', 79/142)`**, **`tool_call 154.7 (95/200)`**, **`code_gen 134.3 (301/734)`**, **`1,343.89 MiB` free VRAM**, `37.05 MiB` GTT, `+0.71 MiB` swap Δ, `MLOCK_WARNINGS=0` *(note: `/proc/872582/limits` shows `Max locked memory = 8 MiB` under unprivileged `systemd --user` despite `LimitMEMLOCK=infinity`)*. Rollback **`phase6_opt6_rc1/`** + stock `IQ3_S.gguf` preserved (`.bak.phase6`); superseded `phase1..5`, `IQ3_XXS.gguf`, and old build/run dirs cleaned (`17 GiB` reclaimed).
-- **Phase 7 Certified Report (LIVE — `releases/phase7_opt7_rc1/` + `hyb7a.gguf`):** [`handoff/PHASE7_REPORT.md`](handoff/PHASE7_REPORT.md) · [`runs/phase7/MANIFEST.json`](runs/phase7/MANIFEST.json) · [`runs/phase7/track7a/track7a_summary.json`](runs/phase7/track7a/track7a_summary.json) · [`runs/phase7/track7b/track7b_summary.json`](runs/phase7/track7b/track7b_summary.json) · [`runs/phase7/track7c/track7c_summary.json`](runs/phase7/track7c/track7c_summary.json) · [`runs/phase7/track7d/track7d_summary.json`](runs/phase7/track7d/track7d_summary.json)
-- **Phase 6 Certified Report (ROLLBACK — `releases/phase6_opt6_rc1/`):** [`handoff/PHASE6_REPORT.md`](handoff/PHASE6_REPORT.md) · [`runs/phase6/MANIFEST.json`](runs/phase6/MANIFEST.json) · [`runs/phase6/track6a/track6a_summary.json`](runs/phase6/track6a/track6a_summary.json) · [`runs/phase6/track6b/track6b_summary.json`](runs/phase6/track6b/track6b_summary.json) · [`runs/phase6/track6c/track6c_summary.json`](runs/phase6/track6c/track6c_summary.json)
-- **Phase 5 Certified Report (Adaptive Fork Gate + Sampling Tree Verify):** [`handoff/PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md) · [`runs/phase5/MANIFEST.json`](runs/phase5/MANIFEST.json) · [`runs/phase5/track5c/track5c_summary.json`](runs/phase5/track5c/track5c_summary.json)
-- **Phase 4 Certified Report (`--kv-unified` + 2-Branch `DFlash-2` Tree Verify):** [`handoff/PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md) · [`runs/phase4/MANIFEST.json`](runs/phase4/MANIFEST.json) · [`runs/phase4/track4b/track4b_summary.json`](runs/phase4/track4b/track4b_summary.json) · [`runs/phase4/track4a/tree_sweep_summary.json`](runs/phase4/track4a/tree_sweep_summary.json)
-- **Phase 3 Certified Report (`IQ3_S` `2×64K` & `3×64K`):** [`handoff/PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md) · [`runs/phase3/MANIFEST.json`](runs/phase3/MANIFEST.json) · `Magnitude QAD IQ3_XXS` eval: [`runs/phase3/mag_qad_eval/`](runs/phase3/mag_qad_eval/)
-- **Phase 2 Certified Report:** [`handoff/PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`runs/phase2/MANIFEST.json`](runs/phase2/MANIFEST.json)
-- **Phase 1 Certified Report:** [`handoff/PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`runs/phase1/MANIFEST.json`](runs/phase1/MANIFEST.json)
-- **Patch Series:** [`patches/0001..0037`](patches/) (`git am` verified exact tree `5a89ab4c584f04fa8522254b9a8f890aa3183557` on `llama.cpp` `1d113fe07aaf9ab8cd2348b386df10c6df711374`)
-- **Budget Middleware:** [`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) (`10/10` tests PASS; synced to `~/.hermes/plugins/baki-glimmer-budget/`, `coding_turn_min_effort` default `"off"`)
+---
 
-## Certified Phase 7 Highlights (`glimmer15-opt7-rc1`, LIVE — `hyb7a` `59/60` + `975/946 pp` Prefill Staging + Upstream `1d113fe` Rebase)
+## Current Release — `glimmer15-opt7-rc1` (Phases 0–7 Complete)
 
-All **5 certification gates PASS** (`369` audited kernels / `354` live / `15` `DKQ=64` stubs / `0` real spills / `0 B` private, `test-backend-ops` **`11,112/11,112`** `+523` net vs P6 + `test-chat` + `10/10` middleware, counterbalanced `A-B-B-A` vs immutable `phase6_opt6_rc1`, `96K`+`112K` burst needles `6/6` on both `IQ3_S` and `hyb7a`, `triple_48k_stress` `3/3`, 60-min guarded soak on `hyb7a` **`167` cycles / `0` errors / `389/389` passkeys / `30,760` forks (`22.4%` `b1_wins`) / `dual_sum_tg 205.12` (`+12.8%` vs P6) / `-7.93 MiB` VRAM drift / `+0.45 MiB` swap Δ / `82.0°C` max**, `37` patches `git am`-verified exact).
+- **Repository:** [`anpao47/glimmer15-rx9070-opt`](https://github.com/anpao47/glimmer15-rx9070-opt) (`main`, tags `glimmer15-opt1-rc1` .. `glimmer15-opt7-rc1`)
+- **`llama.cpp` patch stack:** **37 patches** in [`patches/0001..0037.patch`](patches/) off upstream `ggml-org/llama.cpp` `1d113fe07aaf9ab8cd2348b386df10c6df711374` (`git am` verified exact tree SHA: `5a89ab4c584f04fa8522254b9a8f890aa3183557`).
+- **5-Gate Certification Summary (`glimmer15-opt7-rc1`):**
+  - **Gate 1 — ELF Audit (`PASS`):** `369` audited kernels (`354` live, `15` `DKQ=64` stubs excluded), **`0` real spills / `0 B` private**.
+  - **Gate 2 — Correctness (`PASS`):** `test-backend-ops -b ROCm0` **`11,112/11,112`** (`+523` net vs Phase 6), `test-chat` PASS, and `10/10` budget middleware tests PASS.
+  - **Gate 3 — Benchmarks & Stress (`PASS`):** `quality60` **`59/60 (98.3%) @ 180.07 tok/s`** (`19/20` coding, `20/20` reasoning, `20/20` tool-calling on `hyb7a`), `96K`/`112K` burst needles `6/6` at **`975.2 / 946.2 tok/s` pp** (`+8.6%/+9.8%` vs Phase 6), `triple_48k_stress` `3/3` (`1,356.7 MiB` free min on `hyb7a`), `dual_16k` **`142.20 sum_tg`** / `144.60 ms` max ITL (`114.41 ms` p95).
+  - **Gate 4 — 60-Min Guarded Soak (`PASS`, `hyb7a`, `3×64K` unified, `mmap+mlock`):** **`167` cycles / `0` errors / `389/389` passkeys / `30,760` tree forks (`22.4%` `b1_wins`) / `dual_sum_tg 205.12` (`+12.8%` vs Phase 6) / `97.47 ms` p95 ITL / `1,319.36 MiB` free VRAM min (`-7.93 MiB` drift) / `+0.45 MiB` swap Δ / `82.0°C` max junction**.
+  - **Gate 5 — Patch Replay (`PASS`):** Clean `git am` replay matched exact tree SHA `5a89ab4c584f04fa8522254b9a8f890aa3183557`.
+- **Certified Model Profiles:**
+  - **Primary (`3×64K` unified, `59/60` quality):** `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf` (`+136.37 MiB`, 10 selective BF16 slices upgraded via [`scripts/build_hyb7a_gguf.py`](scripts/build_hyb7a_gguf.py), SHA-256 `66852abe94b915c4e8b9878c2c8cb84973e8121006244e237bdf9785c60eb5a4`) + `dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf` (`06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9`).
+  - **Stock `IQ3_S` (`3×64K` unified, `+136 MiB` extra VRAM headroom):** `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf` (`646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5`, `1,485–1,496 MiB` free VRAM, `975.2/946.2 pp`, `58/60` raw `low` or `59/60` with `baki-glimmer-budget` `coding_turn_min_effort: medium`).
+  - **Compact Fallback (`2×64K` unified, max VRAM headroom):** `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf` (`744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762`, `2,856.8 MiB` free VRAM, `143.79 tok/s` `DFlash-2` `A-B-B-A` mean, `142.75 sum_tg` `dual_16k`, `753.38 s2_pp`).
+- **Reports:** [`PHASE7_REPORT.md`](handoff/PHASE7_REPORT.md) · [`PHASE6_REPORT.md`](handoff/PHASE6_REPORT.md) · [`PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md) · [`PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md) · [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md) · [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md) · [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md) · [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md) · [`CAMPAIGN_PLAN.md`](CAMPAIGN_PLAN.md)
 
-| Metric (`3×64K` unified unless noted) | Phase 6 (`phase6_opt6_rc1`, rollback, `IQ3_S`) | **Phase 7 (`phase7_opt7_rc1`, LIVE)** | Δ |
-|---|---:|---:|---:|
+---
+
+## Certified Headline Results
+
+### Phase 7 (`glimmer15-opt7-rc1`, LIVE) vs Phase 6 (`glimmer15-opt6-rc1`)
+
+| Metric (`3×64K` unified unless noted) | Phase 6 (`phase6_opt6_rc1`, `IQ3_S`) | **Phase 7 (`phase7_opt7_rc1`, LIVE)** | Δ |
+| :--- | :---: | :---: | :---: |
 | **`quality60` (20/20/20, `budget=3072`)** | `58/60 @ 180.69` (`18/20/20`) | **`59/60 (98.3%) @ 180.07` (`19/20/20`, `hyb7a`)** | **`+1` pass (`1,372.1 MiB` free)** |
 | **`96K` / `112K` Burst Needle `pp` (`IQ3_S`)** | `897.8 / 861.4 pp` (`1,457.4 MiB`) | **`975.2 / 946.2 pp` (`1,495.9 MiB`)** | **`+8.6%/+9.8%` pp, `+38.5 MiB` free** |
-| `IQ3_S` / `IQ3_XXS` `A-B-B-A` Free VRAM | `1,450.4` / `2,821.3 MiB` | **`1,485.0` / `2,856.1 MiB`** (`5/5` det) | **`+34.6 / +34.9 MiB` (upstream `1d113fe`)** |
-| `hyb7a` `dual_16k` `sum_tg` / ITL max (p95) | `95.39` / `129.58` (`114.17`) | **`142.20` / `144.60 ms` (`114.41`)** | **`+49.1%` sum_tg, `1,351.8 MiB` free** |
-| `IQ3_XXS` `2×64K` `dual_16k` `s2_pp` / Free VRAM | `635.13` / `2,820.0 MiB` | **`753.38` / `2,856.8 MiB`** (`107.51` p95) | **`+18.6%` `s2_pp`, `+36.9 MiB` free** |
-| **60-Min Soak `dual_sum_tg` / `b1_wins`** | `181.92` / `24,009` (`20.7%`) | **`205.12` / `30,760` (`22.4%`, `hyb7a`)** | **`+12.8%` dual_sum_tg, `82.0°C` max** |
-| **60-Min Soak VRAM Min / Drift / Swap Δ** | `1,415.05` / `-10.15` / `+5.88 MiB` | **`1,319.36` / `-7.93` / `+0.45 MiB`** | **`+25.9 MiB` vs P5, flat swap** |
+| **`IQ3_S` / `IQ3_XXS` `A-B-B-A` Free VRAM** | `1,450.4` / `2,821.3 MiB` | **`1,485.0` / `2,856.1 MiB`** (`5/5` det) | **`+34.6 / +34.9 MiB` (upstream `1d113fe`)** |
+| **`hyb7a` `dflash_sweep` Mean** | — | **`146.22 tok/s`** (`1,350.6 MiB` free) | **`+5.15%` vs Phase 6 `IQ3_S`** |
+| **`hyb7a` `dual_16k` `sum_tg` / ITL max (p95)** | `95.39` / `129.58` (`114.17 ms`) | **`142.20` / `144.60 ms` (`114.41 ms`)** | **`+49.1%` sum_tg, `1,351.8 MiB` free** |
+| **`IQ3_XXS` `2×64K` `dual_16k` `s2_pp` / Free VRAM** | `635.13` / `2,820.0 MiB` | **`753.38` / `2,856.8 MiB`** (`107.51 ms` p95) | **`+18.6%` `s2_pp`, `+36.9 MiB` free** |
+| **`triple_48k_stress` (`45.2+45.2+41.6K`)** | `3/3`, `1,452.1 MiB`, `807.6/443.5/953.0 pp` | **`3/3`, `1,356.7 MiB`, `471.7/870.9/999.6 pp` (`hyb7a`)** | **`sum_pp +6.3%` (`85.0°C` max)** |
+| **60-Min Soak `dual_sum_tg` / `b1_wins`** | `181.92` / `24,009` (`20.7%`) | **`205.12` / `30,760` (`22.4%`, `hyb7a`)** | **`+12.8%` `dual_sum_tg`, `82.0°C` max** |
+| **60-Min Soak `p95` ITL / VRAM Min / Drift / Swap Δ** | `96.51 ms` / `1,415.05` / `-10.15` / `+5.88 MiB` | **`97.47 ms` / `1,319.36` / `-7.93` / `+0.45 MiB`** | **`+25.9 MiB` vs Phase 5, flat swap** |
 
-*(Track 7D `3×80K` cleanly deferred: `+331.5 MiB` KV delta drops even stock `IQ3_S` below `1,200 MiB`.)*
+*Track 7D (`3×80K` = `-np 3 -c 245760`) was cleanly deferred: the `+331.5 MiB` KV delta drops even stock `IQ3_S` below the `1,200 MiB` free-VRAM safety floor.*
 
-## Certified Phase 6 Highlights (`glimmer15-opt6-rc1`, ROLLBACK — In-Place `Q8_0/Q8_0` WMMA `kv_rows` + DFlash Trim)
+### Campaign Progression Across Phases 0–7
 
-All **5 certification gates PASS** (`364` audited kernels / `349` live / `15` `NO_DEVICE_CODE` stubs / `0` real spills / `0 B` private, `test-backend-ops` **`10,589/10,589`** `+24` net vs P5 + `test-chat` + `7/7` middleware, counterbalanced `A-B-B-A` vs immutable `phase5_opt5_rc1`, `96K`+`112K` burst needles `6/6`, `triple_48k_stress` `3/3`, 60-min guarded soak **`173` cycles (`+6.8%`) / `0` errors / `403/403` passkeys / `24,009` forks (`20.7%` `b1_wins`) / `-10.15 MiB` VRAM drift / `87.0°C` max**, `36` patches `git am`-verified exact).
+| Phase / Tag | Target & Layout | Key Change | Headline Result |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** (baseline) | `IQ3_XXS`, `2×64K` | Stock `llama.cpp` `471dec1` HIP vs Vulkan1 | `35.40 tg128`, `93.00 DFlash-2`, `61.48 dual_16k`, `1,919.7 ms` ITL stall |
+| **Phase 1** (`opt1-rc1`) | `IQ3_XXS`, `2×64K` | Direct `IQ1_M` MMQ, Unsloth INT4-QAT drafter, `FWHT+SET_ROWS`, ITL cap (`0001..0013`) | `40.32 tg128`, `111.93 DFlash-2` (`+20.4%`), `93.88 dual_16k`, `304.4 ms` ITL (`-84.1%`) |
+| **Phase 2** (`opt2-rc1`) | `IQ3_XXS`, `2×64K` | `mul_mat_q_few_wmma` + SwiGLU fusion, DFlash-2 `(Q4_K,Q4_K)` WMMA, decode-prio (`0014..0020`) | `41.44 tg128` (beats VK1), `133.10 DFlash-2`, `129.20 dual_16k`, `151.2 ms` ITL, `35/36` quality |
+| **Phase 3** (`opt3-rc1`) | `IQ3_S`, `2×64K` / `3×64K` | `51/52` fused `IQ3_S` FFN, vectorized WMMA, `nw_j` warp split, `QKV` fusion (`0021..0031`) | `59/60 quality60 @ 177.48 tok/s`, `p512 1,284`, `IQ3_XXS` `DFlash-2 142.00` |
+| **Phase 4** (`opt4-rc1`) | `IQ3_S`, `3×64K` unified | `--kv-unified` + 2-branch `DFlash-2` tree verify `tree_075` (`0032`) | `140.06` `A-B-B-A` (`+4.6%`), `112K` burst ceiling, `182.48` soak `dual_sum_tg` |
+| **Phase 5** (`opt5-rc1`) | `IQ3_S`, `3×64K` unified | Adaptive fork gate `ewma_cap=10.0` + `temp > 0` tree verify (`0033..0034`) | `149.26` `A-B-B-A` (`+6.25%`), `reason_med +32.9%`, `27,592` soak forks (`24.5%` `b1_wins`) |
+| **Phase 6** (`opt6-rc1`) | `IQ3_S`, `3×64K` unified | In-place `Q8_0/Q8_0` WMMA FA `kv_rows` + DFlash `sched_reserve` trim (`0035..0036`) | `+111..134 MiB` free VRAM, `96.51 ms` soak p95 ITL (`-35%`), `173` soak cycles (`+6.8%`) |
+| **Phase 7** (`opt7-rc1`, LIVE) | `IQ3_S-hyb7a`, `3×64K` unified | Hybrid `hyb7a` (`+136.4 MiB`), chunked FP16 prefill staging (`0037`), upstream `1d113fe` rebase | **`59/60 @ 180.07`**, **`975/946 pp`**, **`+34.6 MiB` VRAM**, **`205.12` soak `dual_sum_tg`** |
 
-| Metric (`IQ3_S`, `3×64K` unified unless noted) | Phase 5 (`phase5_opt5_rc1`, rollback) | **Phase 6 (`phase6_opt6_rc1`, LIVE)** | Δ |
-|---|---:|---:|---:|
-| **`triple_48k` Free VRAM Min / `pp_tps`** | `1,334.2 MiB` / `349/679/929` | **`1,452.1 MiB` / `808/443/953`** | **`+117.9 MiB` free, `+19..25%` avg pp** |
-| **`96K` / `112K` Burst Needle `tg` / Free VRAM** | `128.2 / 145.1 tg` / `1,340.4 MiB` | **`140.9 / 158.0 tg` / `1,457.4 MiB`** | **`+9.9%/+8.9%` tg, `+117.1 MiB` free** |
-| `IQ3_S` `dual_16k` ITL Max / Free VRAM | `143.12 ms` / `1,325.8 MiB` | **`129.58 ms` / `1,448.9 MiB`** | **`-13.5 ms` ITL, `+123.0 MiB` free** |
-| `IQ3_XXS` `2×64K` `dual_16k` `sum_tg` / Free VRAM | `143.63` / `2,685.6 MiB` | **`145.58` / `2,820.0 MiB`** | **`+1.95` sum_tg, `+134.4 MiB` free** |
-| `quality60` (20/20/20, `budget=3072`) | `58/60 @ 181.39` (`1,353.6 MiB`) | **`58/60 @ 180.69` (`1,465.0 MiB`)** | **`+111.5 MiB` free** *(`59/60`-eq w/ `medium`)* |
-| **60-Min Soak Cycles / `code_edit` tg** | `162 cyc` / `94.92 → 95.39` | **`173 cyc` / `119.94 → 118.39`** | **`+6.8%` cycles / `+25%` `code_edit`** |
-| **60-Min Soak `p95` ITL / Free VRAM Min** | `148.39 ms` / `1,293.48 MiB` | **`96.51 ms` / `1,415.05 MiB`** | **`-35.0%` p95 ITL / `+121.6 MiB` free** |
+---
 
-## Certified Phase 5 Highlights (`glimmer15-opt5-rc1`, `3×64K` `--kv-unified` + `ewma_cap=10.0` + `tree_sampling=1`)
+## Quick Start (Build from Patches & Run)
 
-All **5 certification gates PASS** (`268/268` audited kernels / `0` spills / `0 B` private, `test-backend-ops` `10,565/10,565` incl. `FLASH_ATTN_EXT` + `test-chat` + `7/7` middleware, counterbalanced `A-B-B-A` vs immutable `phase4_opt4_rc1`, `96K`+`112K` burst needles `6/6`, `triple_48k_stress` `3/3`, 60-min guarded soak `162` cycles / `0` errors / `378/378` passkeys / `27,592` forks (`24.5%` `b1_wins`) / `-10.41 MiB` VRAM drift / `86.0°C` max, `34` patches `git am`-verified exact).
+### 1. Apply the `glimmer15-opt7-rc1` Patch Stack onto `llama.cpp`
 
-| Metric (`IQ3_S`, `3×64K` unified) | Phase 4 (`phase4_opt4_rc1`) | **Phase 5 (`phase5_opt5_rc1`)** | Δ |
-|---|---:|---:|---:|
-| **`DFlash-2` 5-Workload `A-B-B-A` Mean** | `140.48 tok/s` | **`149.26 tok/s`** *(5/5 self-det)* | **`+6.25%`** |
-| `reason_low` / `reason_med` (`temp=0.6`) | `138.44` / `86.22 tok/s` | **`146.03` / `114.59 tok/s`** | **`+5.48%` / `+32.90%`** |
-| `json_structured` (`ewma_cap=10.0`) | `266.40 tok/s` | **`274.32 tok/s`** | **`+2.97%`** |
-| `IQ3_XXS` `2×64K` `A-B-B-A` Mean | `147.01 tok/s` | **`152.58 tok/s`** *(json `+11.95%`)* | **`+3.78%`** |
-| `dual_16k sum_tg` / S1 ITL max (p95) | `95.43` / `131.22 ms` | **`111.10 tok/s` / `143.12 ms` (`112.25`)** | **`+16.4%` sum_tg** |
-| `quality60` (20/20/20, `budget=3072`) | `58/60 @ 179.26 tok/s` | **`58/60 @ 181.39 tok/s`** *(18/20/20)* | **`+2.13 tok/s`** |
-| **60-Min Soak Tree Forks / `dual_itl_max`** | `21,361` (`22.5%`) / `194.95 ms` | **`27,592` (`24.5%`) / `175.63 ms`** | **`+29.2%` forks / `-19.3 ms`** |
+```bash
+git clone https://github.com/ggml-org/llama.cpp.git
+cd llama.cpp
+git checkout 1d113fe07aaf9ab8cd2348b386df10c6df711374
+git am /path/to/glimmer15-rx9070-opt/patches/*.patch
+```
 
-## Certified Phase 4 Highlights (`glimmer15-opt4-rc1`, `3×64K` `--kv-unified` + `tree_075`, `q8_0/q8_0`)
+Expected tree SHA after applying all 37 patches: `5a89ab4c584f04fa8522254b9a8f890aa3183557`.
 
-All **5 certification gates PASS** (`0` spills / `0 B` private, `test-backend-ops` `5,838/5,838` + `test-chat` + `7/7` middleware, counterbalanced `A-B-B-A` vs immutable `phase3_opt3_rc1`, `96K`+`112K` burst needles `6/6`, `triple_48k_stress` `3/3`, 60-min guarded soak `160` cycles / `0` errors / `373/373` passkeys / `21,361` forks (`22.5%` `b1_wins`) / `-9.52 MiB` VRAM drift, `32` patches `git am`-verified exact).
+### 2. Build ROCm HIP Backend (`gfx1201`)
 
-| Metric (`IQ3_S`, `3×64K`) | Phase 3 (`phase3_opt3_rc1`) | **Phase 4 (`phase4_opt4_rc1`)** | Δ |
-|---|---:|---:|---:|
-| **`DFlash-2` 5-Workload `A-B-B-A` Mean** | `133.91 tok/s` | **`140.06 tok/s`** *(5/5 self-det)* | **`+4.60%`** |
-| `code_gen` / `code_edit` (`A-B-B-A`) | `99.57` / `71.97 tok/s` | **`111.20` / `99.50 tok/s`** | **`+11.69%` / `+38.25%`** |
-| `dual_16k sum_tg` / S1 ITL max | `78.83` / `176.43 ms` | **`95.43 tok/s` / `131.22 ms`** (`113.16` p95) | **`+21.1%` / `-45.2 ms`** |
-| Single-Request Burst Ceiling | `64K` | **`112K` (`96K` `3/3` + `112K` `3/3`)** | **`1.75×`** |
-| `triple_48k_stress` (`45.2+45.2+41.6K`) | `3/3`, `1,347.7 MiB` free | **`3/3`, `1,337.9 MiB` free, `37.1` GTT** | `PASS` |
-| `quality60` (20/20/20) | `59/60 @ 177.48 tok/s` | `58/60 @ 179.26 tok/s` *(20/20 reason & tool)* | `+1.78 tok/s` |
-| **60-Min Soak `dual_sum_tg`** | `158.98 tok/s` (`2×64K`) | **`182.48 tok/s` (`3×64K` unified)** | **`+14.8%`** |
+```bash
+cmake -B build-hip -DCMAKE_BUILD_TYPE=Release \
+  -DGGML_HIP=ON -DGGML_HIP_GRAPHS=ON -DGGML_NATIVE=ON \
+  -DAMDGPU_TARGETS=gfx1201
+cmake --build build-hip --config Release -j "$(nproc)"
+```
 
-## Certified Phase 3 Highlights (`glimmer15-opt3-rc1`, `2×64K`, `q8_0/q8_0`)
+### 3. Acquire Model Weights (and Optional `hyb7a` Hybrid)
 
-All **5 certification gates PASS** (`580/580` audited Glimmer kernels / `0` spills / `0 B` private, `test-backend-ops` 100% + `test-chat` + `7/7` middleware, counterbalanced ABBAs + `dual_48k` `1,892.11 MiB` free min + `3/3` longctx + `3/3` multi-hop QA, 60-min guarded `IQ3_S` soak `163` cycles / `0` errors / `380/380` passkeys / `-3.71 MiB` VRAM drift, `31` patches `git am`-verified exact).
+Download:
+- Base backbone (`IQ3_S` primary, or `IQ3_XXS` compact fallback) from **`ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF`**
+- Draft model **`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`** from **`unsloth/Muse-Glimmer-1.5-30B-GGUF`**
 
-| Metric | `IQ3_S` (`phase2 → phase3`) | `IQ3_XXS` (`phase2 → phase3`) | `inkling-2-mini V21` (ref) |
-|---|---:|---:|---:|
-| **`quality60` (20/20/20)** | **`59/60 (98.3%) @ 177.48 tok/s`** | `55/60 (91.7%) @ 166.52 tok/s` | `56/60 (93.3%) @ 147.80 tok/s` |
-| `quality36 @ 3072` | **`36/36 @ 181.31 tok/s`** | — | — |
-| Raw `d=0 tg128` / `p16` | `39.90→40.84` / **`426.51→448.95 (+5.26%)`** | `42.15→42.29` / **`378.39→447.47 (+18.26%)`** | — |
-| Raw `d=0 p512` / `p2048` | **`1,249.28→1,284.05 (+2.78%)`** / **`1,230.75→1,267.96 (+3.02%)`** | **`1,229.02→1,281.79 (+4.29%)`** / **`1,237.33→1,265.57 (+2.28%)`** | — |
-| `DFlash-2` ABBA Mean | `132.40→131.64` *(self-det. `true`)* | **`133.10→142.00 (+6.69%)`** | — |
-| `dual_16k sum_tg` / S1 ITL max | `85.13→85.79` / `153.86 ms` | **`129.20→137.61 (+6.51%)`** / `161.57 ms` | — |
-| `dual_48k` (`45.2K + 45.2K`) | **`2/2` passkeys, `1,892.11 MiB` free min** | — | — |
-| 60-Min Soak (`mmap+mlock`) | **`163 cyc / 0 err / 380/380 / -3.71 MiB`** | — | — |
+*(Optional, recommended for `59/60` quality)* Build the reproducible `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf` (`+136.37 MiB`, fetches only the 10 target BF16 slices / `1,326 MiB` via HTTP Range from `meta-models/Muse-Glimmer-1.5-30B`):
 
-## Certified Phase 2 Results (`glimmer15-opt2-rc1`, `2×64K`, `q8_0/q8_0`)
+```bash
+python3 /path/to/glimmer15-rx9070-opt/scripts/build_hyb7a_gguf.py \
+  --src-gguf /path/to/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf \
+  --out-gguf /path/to/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf \
+  --libggml-base ./build-hip/bin/libggml-base.so.1.3.0 \
+  --cache-dir ./hyb7a_bf16_cache
+```
 
-All 5 certification gates **PASS** (ELF `444` audited new/modified kernels / `0` spills / `0` private, `test-backend-ops` 100% + `test-chat` PASS, symmetric 6-way ABBAs + `2,869.2 MiB` loaded free VRAM + `0.0 MiB` swap delta, 60-min guarded soak `0` errors / `401/401` passkeys / `-3.70 MiB` VRAM drift, 20 patches `git am`-verified byte-identical).
+Expected SHA-256: `66852abe94b915c4e8b9878c2c8cb84973e8121006244e237bdf9785c60eb5a4`.
 
-| Metric | Stock Phase 0 HIP (`build-hip/`) | Phase 1 (`glimmer15-opt1-rc1`) | **Phase 2 (`glimmer15-opt2-rc1`)** | vs Stock HIP | vs Phase 1 |
-|---|---:|---:|---:|---:|---:|
-| Raw `llama-bench` `d=0` `tg128` | `35.40 tok/s` | `40.32 tok/s` | **`41.44 tok/s`** *(beats VK1 `41.17`)* | **`+17.06%`** | **`+2.76%`** |
-| Raw `llama-bench` `d=8K` / `49K` `tg128` | `34.62` / `33.16` | `39.34` / `37.50` | **`40.42` / `38.48`** | **`+16.76%` / `+16.07%`** | **`+2.74%` / `+2.64%`** |
-| Raw `llama-bench` `d=0` `p16` / `p32` | `286.60` / `458.03` | `329.93` / `478.01` | **`425.48` / `570.20`** | **`+48.46%` / `+24.49%`** | **`+28.96%` / `+19.29%`** |
-| Raw `llama-bench` `d=0` `p512` / `p2048` | `1,189.20` / `1,178.52` | `1,223.37` / `1,206.87` | **`1,248.75` / `1,232.10`** | **`+5.01%` / `+4.55%`** | **`+2.07%` / `+2.09%`** |
-| `DFlash-2` 5-Workload Mean (`n_max=15`) | `93.00 tok/s` | `111.93 tok/s` | **`133.10 tok/s`** | **`+43.13%`** | **`+18.92%`** |
-| `2×64K` `q8_0/q8_0` Loaded / Free VRAM | `13,762.8` / `2,541.2 MiB` | `13,592.4` / `2,711.6 MiB` | **`13,434.8` / `2,869.2 MiB`** | **`+328.0 MiB` free** | **`+157.6 MiB` free** |
-| `16K` / `48K` / `56K 3-depth` Needle | `3/3 (103.95 tg)` | `3/3 (120.55 tg)` | **`3/3 (143.91 tg)`** | **`+38.4%` tg** | **`+19.4%` tg** |
-| `dual_16k` Concurrent `sum_tg` | `61.48 tok/s` | `93.88 tok/s` | **`129.20 tok/s`** | **`+110.1%`** | **`+37.6%`** |
-| Slot-1 ITL Freeze (16K prefill stall) | `1,919.71 ms` | `304.37 ms` (`151.4` p95) | **`151.2 ms` max (`139.1` p95)** | **`-92.1%` (`12.7×`)** | **`-50.3%` (`2.0×`)** |
-| 36-Item Quality Gate (`12/12/12`) | — | — | **`35/36`** @ **`161.79 tok/s`** *(vs `inkling-2-mini V21` `36/36 @ 148.58`)* | — | **`+8.9%` faster, `+1.1 GiB` free** |
+### 4. Launch `llama-server` (`3×64K` Unified, Certified Phase 7 Flags)
+
+```bash
+export HIP_VISIBLE_DEVICES=0 ROCR_VISIBLE_DEVICES=0
+export LD_LIBRARY_PATH="$(pwd)/build-hip/bin:${ROCM_LIB:-/opt/rocm/lib}"
+
+./build-hip/bin/llama-server \
+  -m /path/to/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S-hyb7a.gguf \
+  --alias glimmer-1.5-30b \
+  --host 127.0.0.1 --port 8000 \
+  --no-webui --no-webui-mcp-proxy \
+  -np 3 -c 196608 --kv-unified -ngl 99 -fa on \
+  --device ROCm0 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 --jinja \
+  --reasoning-format auto --reasoning-budget 3072 \
+  --reasoning-budget-message $'\nOkay, I have thought enough. Let me give my final answer clearly now.' \
+  --model-draft /path/to/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf -ngld 99 \
+  --spec-type draft-dflash --spec-draft-device ROCm0 --spec-draft-n-max 15 \
+  --spec-draft-batch-slots 1 --spec-draft-batch-n 7 \
+  --spec-dflash-tree-p1 0.75 --spec-dflash-tree-branch-len 4 \
+  --spec-dflash-tree-max-depth 4 --spec-dflash-tree-ewma-cap 10.0 \
+  --spec-dflash-tree-sampling 1 \
+  --load-mode mmap+mlock \
+  --prefill-itl-target-ms 140 --prefill-itl-min-chunk 64 \
+  --prefill-itl-decode-prio 1
+```
+
+### 5. Optional Hermes Budget Middleware
+
+[`plugins/baki-glimmer-budget/`](plugins/baki-glimmer-budget/) provides an `llm_request` middleware enforcing effort-tiered reasoning budgets (`low=1536`, `medium=3072`, `high=6144`, `xhigh=8192`, `high_tool=3072`), greedy-loop temperature guarding (`0 -> 0.6 / top_p=0.95`), prefix-cache-safe coding step-budget nudges, and opt-in `coding_turn_min_effort` (default `"off"`).
+
+```bash
+python3 scripts/test_baki_glimmer_budget.py  # 10/10 OK
+```
+
+---
+
+## Target Hardware & Model Architecture
+
+| Component | Spec |
+| :--- | :--- |
+| **GPU** | AMD Radeon RX 9070 (`Navi 48 / RDNA 4 gfx1201`, `16,304 MiB` GDDR6, `56` CUs, `~576 GB/s` effective BW, Wave32) |
+| **Interconnect** | PCIe 5.0 ×16 (`32.0 GT/s`) |
+| **CPU** | AMD Ryzen 7 7800X3D (8c/16t Zen 4, AVX-512 VNNI/VBMI/BF16, `96 MiB` 3D V-Cache) |
+| **System RAM** | `30 GiB` usable DDR5 (`8.0 GiB` swap) |
+| **Software Stack** | Linux kernel `7.0.0-48-generic`, ROCm `10.3.0a20261126` (Clang 24, `GGML_HIP_GRAPHS=ON`) |
+
+| Model Spec | Value |
+| :--- | :--- |
+| **Backbone** | `ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF` (`IQ3_S-hyb7a` / `IQ3_S` / `IQ3_XXS`) |
+| **Architecture** | `52` layers (`3× SWA(2048, RoPE) + 1× Global(NoPE)`), GQA `32 Q / 2 KV`, `head_dim=128`, `vocab=202,048` (`IQ4_XS` head) |
+| **CPU Embedding** | `BF16` `token_embd` kept in host RAM (`~2.69 GB`) so GPU weights fit comfortably in `16 GiB` GDDR6 |
+| **Draft Model (`DFlash-2`)** | Unsloth INT4-QAT `dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf` (`1.755 GiB` GPU, `5` layers, `block_size=16`, `selector_top_k=16`) |
+
+---
+
+## Key Optimizations (`patches/0001..0037.patch`)
+
+- **Phase 1 (`0001..0013`):** Fast `neg4_pos` / `sign4_bit2` / `Q3_K` perm; direct exact `IQ1_M` MMQ (`Q3_K` 16-elem SRAM); RDNA 4 `J=16` spill fix & MMVQ `nwarps=2/4`; 2-stage `0`-spill block-radix `top_k`; opt-in vocab-shortlist `lm_head`; prompt-lookup fast path (`min=16`) & batch-aware `n_max` cap; HIP-Graph-safe 4-slot `MMQ` `src1_q8_1` cache; standalone `FWHT(64/128)+SET_ROWS` fusion; busy-aware dynamic prefill ITL chunk cap.
+- **Phase 2 (`0014..0020`):** Extended `mul_mat_q_few_wmma` (`v_wmma_i32_16x16x16_iu8`) to `IQ3_S`/`IQ3_XXS`/`IQ2_S`/`IQ2_XS`/`IQ2_XXS`/`IQ1_M`/`IQ1_S`/`Q2_K`/`Q3_K`/`Q2_0`/`Q8_0`/`IQ4_XS` with activation cache; fixed RDNA 4 `J=32` MMQ spills; fused dense `ffn_up+ffn_gate+SwiGLU` & mixed-type `MMVQ+SwiGLU`; fused `DFlash-2` `(Q4_K, Q4_K)` WMMA SwiGLU (`min_ncols=5`); draft-time-aware ITL budget & decode-prio interleaving.
+- **Phase 3 (`0021..0031`):** 14 compatible `IQ3_S` FFN SwiGLU pairs (`51/52` fused layers); vectorized `IQ3_S/IQ3_XXS` WMMA loads & `nwarps=8`; `Q2_K` `dp4a+shfl`; consecutive `Q/K/V` emit in `muse-glimmer.cpp` + sibling `wmma_qkv` / `wmma_pair` fusion; hoisted `dA` scale loads; lossless `Q8_0` SRAM layout for `Q3_K` at `J>=80`; `nw_j` warp split (`nthreads=512` strictly on `Q3_K/Q2_K` `J=128`).
+- **Phase 4 (`0032`):** Opt-in 2-branch `DFlash-2` tree verification under `--kv-unified` (zero extra SWA allocation).
+- **Phase 5 (`0033..0034`):** Adaptive fork gate (`--spec-dflash-tree-min-p2`, `--spec-dflash-tree-ewma-cap`) and `temp > 0` tree verification supporting both greedy-draft match and residual rejection sampling (`--spec-dflash-tree-sampling 1`).
+- **Phase 6 (`0035..0036`):** Trimmed `DFlash` `sched_reserve()` to `n_seqs * dflash_block_size`; in-place `Q8_0/Q8_0` RDNA 4 WMMA FlashAttention with `kv_rows` (zero `K_f16/V_f16` scratch, bit-exact `v_perm_b32` FP16 magic dequant).
+- **Phase 7 (`0037` + `1d113fe` rebase):** Bounded `<= 10.25 MiB` packed chunked FP16 prefill staging (`chunk_kv=2048`, `compact_cfg=true`, `dim3(32,8,1)`) for `Q8_0/Q8_0` RDNA 4 WMMA prefill (`Q->ne[1] >= 128`), plus full rebase onto upstream `llama.cpp` `1d113fe07aaf9ab8cd2348b386df10c6df711374` (`+34.6..+34.9 MiB` free VRAM from device-side DFlash feature gather).
+
+---
+
+## Release Tags
+
+`glimmer15-opt1-rc1` · `glimmer15-opt2-rc1` · `glimmer15-opt3-rc1` · `glimmer15-opt4-rc1` · `glimmer15-opt5-rc1` · `glimmer15-opt6-rc1` · **`glimmer15-opt7-rc1` (LIVE)**
+
+---
 
 ## Directory Layout
 
-* `patches/` — 37 clean `llama.cpp` patches (`0001..0037`) off `1d113fe07aaf9ab8cd2348b386df10c6df711374`
-* `plugins/baki-glimmer-budget/` — Hermes `llm_request` budget, sampling & coding step-budget middleware (`10/10` tests)
-* `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `diag_dual16k.py`, `unified_burst_needle.py`, `quality_screen.py`, `quality_screen_v2.py`, `quality_screen_v3.py`, `dual_48k_stress.py`, `triple_48k_stress.py`, `track3e_extra.py`, `phase1_soak.py`
-* `scripts/` — `elf_spill_audit.py`, `test_baki_glimmer_budget.py`, `build_hyb7a_gguf.py`, `quality_screen_v2.py`
-* `runs/phase0/` .. `runs/phase7/` — Recorded benchmark JSONs & `MANIFEST.json`
-* `handoff/` — [`PHASE0_REPORT.md`](handoff/PHASE0_REPORT.md), [`PHASE1_REPORT.md`](handoff/PHASE1_REPORT.md), [`PHASE2_REPORT.md`](handoff/PHASE2_REPORT.md), [`PHASE3_REPORT.md`](handoff/PHASE3_REPORT.md), [`PHASE4_REPORT.md`](handoff/PHASE4_REPORT.md), [`PHASE5_REPORT.md`](handoff/PHASE5_REPORT.md), [`PHASE6_REPORT.md`](handoff/PHASE6_REPORT.md), and [`PHASE7_REPORT.md`](handoff/PHASE7_REPORT.md)
+- `patches/` — 37 clean `llama.cpp` patches (`0001..0037.patch`) off `1d113fe07aaf9ab8cd2348b386df10c6df711374`
+- `plugins/baki-glimmer-budget/` — Hermes `llm_request` reasoning-budget, sampling, and coding step-budget middleware (`10/10` tests)
+- `harness/` — Guarded telemetry (`baki_guard.py`), `phase0_bench.py`, `diag_dual16k.py`, `unified_burst_needle.py`, `quality_screen.py`, `quality_screen_v2.py`, `quality_screen_v3.py`, `dual_48k_stress.py`, `triple_48k_stress.py`, `track3e_extra.py`, `phase1_soak.py`
+- `scripts/` — `build_hyb7a_gguf.py`, `elf_spill_audit.py`, `quality_screen_v2.py`, `run-fleet-glimmer`, `run_phase0_ab.sh`, `run_phase0_cd.sh`, `test_baki_glimmer_budget.py`
+- `runs/phase0/` .. `runs/phase7/` — Recorded benchmark JSONs & `MANIFEST.json` certification manifests
+- `handoff/` — Phase certification reports (`PHASE0_REPORT.md`–`PHASE7_REPORT.md`) and handoff packages
+- `CAMPAIGN_PLAN.md` — Full campaign log and safety invariants
+
+*This repository contains no model weights, compiled binaries, or credentials. Historical logs and handoff reports have private host IPs and local user paths redacted.*

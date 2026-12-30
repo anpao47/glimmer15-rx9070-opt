@@ -12,7 +12,7 @@ description: >
   two-stage coding step-budget nudging (40/16/26) with shell/terminal file-edit
   detection when coding tools are attached, and supports opt-in adaptive coding
   effort escalation (auto_escalate_coding_effort, off by default).
-author: "glimmer15-baki-opt"
+author: "glimmer15-rx9070-opt"
 tags:
   - glimmer15
   - reasoning-budget

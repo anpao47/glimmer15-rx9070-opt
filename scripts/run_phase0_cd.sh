@@ -6,8 +6,8 @@ set -euo pipefail
 # Usage: run_phase0_cd.sh <primary_backend: hip|vk>
 
 PRIMARY="${1:-hip}"
-ROOT="/home/<user>/.gemini/antigravity/scratch/glimmer15-baki-opt"
-ROCM_PATH="/home/<user>/.gemini/antigravity/scratch/inkling2-baki-starter-kit/toolchain/rocm-10.3.0a20261126"
+ROOT="${ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+ROCM_PATH="${ROCM_PATH:-/opt/rocm}"
 MODEL="$ROOT/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf"
 DRAFT="$ROOT/models/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf"
 OUT="$ROOT/runs/phase0"

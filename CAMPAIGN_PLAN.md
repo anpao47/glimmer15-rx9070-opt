@@ -1,4 +1,4 @@
-# Campaign Plan — Muse-Glimmer-1.5-30B-GSQ-RCO on BAKI (RX 9070 16 GiB)
+# Campaign Plan — Muse-Glimmer-1.5-30B-GSQ-RCO on AMD Radeon RX 9070 (16 GiB)
 
 ## Hard Safety Invariants
 1. Live `inkling-2-mini` assets (`~/.config/llama-swap/config.yaml`, `~/.local/bin/run-fleet-inkling`, `inkling2-baki-starter-kit`, `~/.local/share/baki-inkling2`) remain untouched until an explicit cutover decision.
